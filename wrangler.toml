@@ -54,6 +54,16 @@ OLLAMA_HOST = "https://ollama.com"
 # still attached to the Pages project so links in mail sent before the move
 # keep working.)
 APP_URL = "https://inishial.lefthanddev.com"
+# Teacher sign-in through LeftHandDev (see README.md, "Teacher sign-in").
+# Inert until LHD_CLIENT_ID and the LHD_CLIENT_SECRET secret both exist: with any
+# of the three missing the sign-in button reports "not set up" and passwords work
+# as before. The secret is set out of band, never here:
+#   npx wrangler pages secret put LHD_CLIENT_SECRET --project-name inishial
+LHD_ISSUER = "https://login.lefthanddev.com/auth/v1"
+# LHD_CLIENT_ID = "<the Rauthy client id>"
+# The day teacher passwords stop working (unlinked teachers only; a LINKED teacher's
+# password already stopped). Unset = no end date; set but unparseable = ended.
+# TEACHER_PASSWORD_UNTIL = "2027-01-31"
 # Outbound mail goes over SMTP submission to the owner's Stalwart server, set up
 # the same way as verSHion (functions/_lib/smtp.js): port 465 is implicit TLS,
 # and the app logs in as its own mailbox with a Stalwart app password. The From
@@ -95,6 +105,9 @@ OLLAMA_HOST = "https://ollama.com"
 OLLAMA_MODEL = "minimax-m3"
 OLLAMA_HIDE = "kimi-k3"
 APP_URL = "https://inishial.lefthanddev.com"
+LHD_ISSUER = "https://login.lefthanddev.com/auth/v1"
+# LHD_CLIENT_ID and TEACHER_PASSWORD_UNTIL: add here too when they exist (Pages
+# ignores dashboard vars when a wrangler.toml is present).
 SMTP_HOSTNAME = "smtp.huffpalmer.fyi"
 SMTP_PORT = "465"
 SMTP_FROM_NAME = "iniSHial"

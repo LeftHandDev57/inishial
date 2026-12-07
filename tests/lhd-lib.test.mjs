@@ -19,7 +19,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 before(async () => { rauthy = await createRauthy(); globalThis.fetch = rauthy.fetch; });
 after(() => { globalThis.fetch = realFetch; });
-beforeEach(() => { resetLhdCaches(); rauthy.state.mutate = {}; });
+beforeEach(() => { resetLhdCaches(); rauthy.state.mutate = {}; rauthy.state.discovery = {}; });
 
 const verify = async (extra = {}, nonce = 'n-1') =>
   verifyIdToken(env(extra), await rauthy.token(now(), 'n-1'), { nonce, nowSec: now() });
@@ -47,6 +47,9 @@ test('a good RS256 token verifies and yields its claims', async () => {
   assert.equal(c.email, 'teacher@school.test');
 });
 
+test('only RS256 is accepted, whatever the label on a genuine RS256 signature', async () => {
+  for (const algLabel of ['RS384', 'RS512', 'PS256', 'ES256']) await rejects({ algLabel }, 'token');
+});
 test('a wrong issuer is refused', () => rejects({ iss: 'https://evil.test/auth/v1' }, 'token'));
 test('a wrong audience is refused', () => rejects({ aud: 'someone-elses-client' }, 'token'));
 test('an audience list must name us AND have us as the authorized party', async () => {
@@ -92,6 +95,18 @@ test('a token with no kid is refused', async () => {
 test('a malformed token is refused, never thrown as a 500', async () => {
   for (const t of ['', 'a.b', 'a.b.c', 'x'.repeat(50), '..']) {
     await assert.rejects(verifyIdToken(env(), t, { nonce: 'n-1', nowSec: now() }), (e) => e.code === 'token');
+  }
+});
+
+test('a discovery document naming a different issuer is refused', async () => {
+  rauthy.state.discovery = { issuer: 'https://evil.test/auth/v1' };
+  await assert.rejects(verify(), (e) => e.code === 'token');
+});
+test('discovery endpoints that leave the issuer origin are refused (jwks_uri, token_endpoint, authorization_endpoint)', async () => {
+  for (const k of ['jwks_uri', 'token_endpoint', 'authorization_endpoint']) {
+    resetLhdCaches();
+    rauthy.state.discovery = { [k]: 'https://evil.test/x' };
+    await assert.rejects(verify(), (e) => e.code === 'token', k);
   }
 });
 

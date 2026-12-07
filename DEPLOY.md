@@ -58,8 +58,10 @@ npx wrangler pages deploy public --project-name inishial
 `requireAdmin` accepts EITHER of two independent credentials, so the admin side
 is reachable without Access:
 
-- a signed-up teacher's email + password (`/admin/signup/`, `/admin/login/`)
-- a Cloudflare Access identity, which owns nothing — unowned courses only
+- a teacher's signed session: LeftHandDev sign-in at `/admin/login/` or, until
+  `TEACHER_PASSWORD_UNTIL`, an unlinked teacher's email + password
+- a Cloudflare Access identity, which owns nothing — unowned courses only, and
+  honoured only for an address listed in `ADMIN_EMAILS`
 
 It used to be true that admin "fails closed without Access" — that was written
 before teacher accounts existed and is no longer the case. Access is a second
@@ -154,37 +156,33 @@ the above as more than it is:
   somebody else imported under the shared password. Set `ADMIN_EMAILS` before
   anyone else signs up.
 
-### 5b. Who can sign themselves up
+### 5b. Teacher sign-in (LeftHandDev); sign-up is closed
 
-Sign-up at `/admin/signup/` is **open by default**: anyone who finds the site
-can create a teacher account. Each account sees only its own classes, rosters
-and syllabus.
+Self-service teacher sign-up at `/admin/signup/` is **closed**. Teachers sign in
+with LeftHandDev, and an operator adds each teacher first. `TEACHER_DOMAINS` no
+longer opens anything. See "Teacher sign-in: LeftHandDev" in `README.md` for the
+rules, the settings and the SQL for adding a teacher.
 
-To restrict it to one school, set `TEACHER_DOMAINS` in `wrangler.toml`:
+Go-live order for the LeftHandDev change:
 
-```toml
-TEACHER_DOMAINS = ""                    # any address (the default)
-TEACHER_DOMAINS = "yourschool.org"      # that domain exactly
-TEACHER_DOMAINS = ".yourschool.org"     # and its subdomains
-```
+1. In Rauthy, create the client: confidential, authorization code, PKCE S256,
+   ID tokens RS256, scopes `openid email`, redirect URI exactly
+   `https://inishial.lefthanddev.com/api/admin/lhd/callback`.
+2. `npx wrangler pages secret put LHD_CLIENT_SECRET --project-name inishial`
+   (paste at the prompt; never into a file or onto a command line).
+3. Add `LHD_CLIENT_ID` (and, when you want the password to end,
+   `TEACHER_PASSWORD_UNTIL`) to `[vars]` **and** `[env.production.vars]` in
+   `wrangler.toml`: Pages with a `wrangler.toml` ignores dashboard vars.
+   `LHD_ISSUER` is already there.
+4. `node scripts/migrate.mjs --remote --from 18`, BEFORE the deploy (see below).
+5. Deploy. Sign-up closes at once; a teacher who has linked LeftHandDev loses
+   the password at once; unlinked teachers keep it until `TEACHER_PASSWORD_UNTIL`.
+6. Check who has not linked yet: `SELECT COUNT(*) FROM teachers WHERE lhd_sub IS NULL;`
 
-Empty means **anybody**. That is a reversal of how this used to work, so if you
-are upgrading and were relying on an unset value to keep sign-up closed, set the
-variable explicitly.
-
-Two things to be clear-eyed about:
-
-- **This does not verify identity.** Nothing emails the address, so an account
-  proves only that someone typed a plausible string. With sign-up open, that
-  means a stranger can reach the admin side and create their own classes. What
-  still holds: an account sees only its own courses, its address is recorded
-  against every roster import it makes, and sign-ups are rate limited to five
-  per hour per IP. If you need real proof, put Cloudflare Access in front of
-  `/admin/*`, which `requireAdmin` already accepts an identity from.
-- **Set `ADMIN_EMAILS` first.** The first account to sign up adopts every class
-  that predates teacher accounts. With `ADMIN_EMAILS` set, only an address on
-  that list can, so a colleague signing up ahead of you cannot walk off with
-  your roster.
+`ADMIN_EMAILS`: set it only if Cloudflare Access really fronts `/admin/*` and
+`/api/admin/*`. Empty means the Access header is ignored. It also decides who
+adopts courses that predate teacher accounts, which now happens only through
+the database (the sign-up that did it is gone).
 
 Upgrading a database that already has data:
 
@@ -219,7 +217,7 @@ in, which is the whole sign-in surface down.
 How long that gap is safe depends on the migration, and the two shipped
 together here are not the same:
 
-- **0014, 0015 and 0016 are additive.** They only add columns with defaults, so
+- **0014, 0015, 0016 and 0018 are additive.** They only add columns with defaults, so
   the old code neither knows nor cares. Migrate whenever; deploy whenever
   after. Sessions issued before the deploy keep working — a token with no
   generation claim reads as generation 0, which is what every untouched row
@@ -255,13 +253,15 @@ Not needed until the editor exists.
 The `Buy Steven a coffee` card uses BMC's hosted widget loaded from
 `cdnjs.buymeacoffee.com`. No backend, no secrets, no Stripe keys.
 
-It runs on the public pages and on the teacher pages (sign-in, sign-up,
-Classes, access codes, Who has signed). Not the syllabus editor: BMC pins its
-chip at `--nav-h + 24px`, which on that page lands inside the sticky toolbar.
+It is **not** on the student and parent pages any more (`public/index.html`, the
+one document behind `/`, `/sign/` and `/register/`). It still runs on the teacher
+pages (sign-in, Classes, access codes, Who has signed) and on `/how/` and `/why/`.
+Not the syllabus editor: BMC pins its chip at `--nav-h + 24px`, which on that
+page lands inside the sticky toolbar.
 
 To switch handles later, edit `data-id="shuff57"` in the BMC `<script>` tag on
 each page that carries it — `grep -rl 'BMC-Widget' public/` lists them — plus
-`data-slug` in the loader tag in `public/index.html`. Behaviour and the panel's
+Behaviour and the panel's
 height cap live in `public/bmc.js`, which every page shares.
 
 The suggested amounts on the panel (`+10 / +25 / +50`) are NOT set here. They

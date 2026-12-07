@@ -42,6 +42,7 @@ export async function createRauthy() {
     mutate: {},                            // see idToken()
     tokenStatus: 200,                      // set to 500 to simulate an outage
     hang: false,                           // never answer the token request
+    discovery: {},                         // overrides for the discovery document
     identity: { sub: 'lhd-sub-1', email: 'teacher@school.test', email_verified: true },
   };
 
@@ -69,6 +70,7 @@ export async function createRauthy() {
     const header = { alg: 'RS256', typ: 'JWT', kid: keys[0].kid };
     if (m.kid !== undefined) header.kid = m.kid;
 
+    if (m.algLabel) header.alg = m.algLabel;      // a genuine RS256 signature under a different label
     if (m.alg === 'none') return `${b64uJson({ alg: 'none', typ: 'JWT', kid: header.kid })}.${b64uJson(claims)}.`;
     if (m.alg === 'HS256-public-key') {
       // The classic forgery: HMAC the token with the PUBLIC key as the secret and
@@ -95,6 +97,7 @@ export async function createRauthy() {
         authorization_endpoint: `${ISSUER}/oidc/authorize`,
         token_endpoint: `${ISSUER}/oidc/token`,
         jwks_uri: `${ISSUER}/oidc/certs`,
+        ...state.discovery,
       });
     }
     if (u.pathname === '/auth/v1/oidc/certs') {

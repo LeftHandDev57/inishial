@@ -301,3 +301,26 @@ test('the link page can ask which LeftHandDev account it is connecting (its own 
   const none = await linkInfo({ request: new Request('https://x/api/admin/lhd/link'), env });
   assert.equal(none.status, 400);
 });
+
+test('password login does the PBKDF2 work even for an address with no account', async () => {
+  const env = lhdEnv();
+  await seedTeacher(env, { email: 't@school.test' });
+  const orig = crypto.subtle.deriveBits.bind(crypto.subtle);
+  let derives = 0;
+  crypto.subtle.deriveBits = (...a) => { derives++; return orig(...a); };
+  try { await pwLogin(env, 'nobody@school.test'); } finally { crypto.subtle.deriveBits = orig; }
+  assert.equal(derives, 1, 'same cost as a wrong password against a real account');
+});
+
+test('link is rate limited per IP across different LeftHandDev accounts', async () => {
+  const env = lhdEnv({ TEACHER_PASSWORD_UNTIL: FUTURE });
+  await seedTeacher(env, { email: 'old@school.test' });
+  const a = await toLinkPage(env, { sub: 'sub-a', email: 'a@other.test', email_verified: true });
+  const b = await toLinkPage(env, { sub: 'sub-b', email: 'b@other.test', email_verified: true });
+  const codes = [];
+  for (let i = 0; i < 6; i++) {
+    codes.push((await doLink(env, i % 2 ? b : a, { email: 'old@school.test', password: 'wrong wrong wrong' }, '9.9.9.9')).status);
+  }
+  assert.deepEqual(codes.slice(0, 5), [401, 401, 401, 401, 401], 'each sub is under its own limit');
+  assert.equal(codes[5], 429, 'but the shared IP is not');
+});

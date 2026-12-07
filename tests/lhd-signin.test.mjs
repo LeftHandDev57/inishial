@@ -317,3 +317,23 @@ test('?next= cannot send a signed-in teacher anywhere but a path on this site', 
     assert.equal(where(res), '/admin/', `refuses ${JSON.stringify(next)}`);
   }
 });
+
+test('callback re-checks ?next= from the signed state even if a bad one got in', async () => {
+  const env = lhdEnv();
+  await seedTeacher(env, { email: 'teacher@school.test', lhdSub: 'lhd-sub-1' });
+  const { signBlob } = await import('../functions/_lib/lhd.js');
+  const verifier = 'v'.repeat(48), state = 'st-1', nonce = 'no-1';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  for (const next of ['//evil.test', '/\\evil.test', 'https://evil.test/']) {
+    resetLhdCaches();
+    const blob = await signBlob(env, 'lhd-state', { state, nonce, verifier, next }, Math.floor(Date.now() / 1000), 600);
+    const authorizeUrl = `${ISSUER}/oidc/authorize?` + new URLSearchParams({
+      redirect_uri: `${APP_URL}/api/admin/lhd/callback`, state, nonce, code_challenge: challenge, client_id: CLIENT_ID,
+    });
+    const back = rauthy.authorize(authorizeUrl, ID);
+    const res = await callback({ request: new Request(back, { headers: { Cookie: `inishial_lhd=${blob}` } }), env });
+    assert.equal(where(res), '/admin/', `refuses ${next}`);
+    assert.ok(sessionCookieOf(res), 'and still signs in');
+  }
+});
