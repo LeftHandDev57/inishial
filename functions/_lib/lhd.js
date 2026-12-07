@@ -87,12 +87,23 @@ export function passwordDateState(env, nowSec) {
 export const LHD_SETUP_WARNING =
   'LeftHandDev sign-in is not set up, so passwords are still allowed. Finish the LeftHandDev setup before teachers lose their passwords.';
 
+/** The warning when LeftHandDev is not set up but a password end date is still ahead:
+ *  says which day (UTC) passwords end, so the teacher knows how long there is. The date is
+ *  re-formatted from the parsed value, never the raw env string. */
+export function lhdSetupWarningBefore(until) {
+  const day = new Date(until).toISOString().slice(0, 10);
+  return `LeftHandDev sign-in is not set up yet. Teacher passwords are set to end on ${day}; `
+    + 'finish the LeftHandDev setup before then, or teachers will be locked out.';
+}
+
 /** The warning for the teacher admin page, or null. Shown only when LeftHandDev is
- *  NOT configured and the date is passed, unparseable or unset (the cases that
- *  would otherwise have ended passwords). A future date is not yet a problem. */
+ *  NOT configured: LHD_SETUP_WARNING when the date has passed, is unparseable or is
+ *  unset (the cases that would otherwise have ended passwords), and the dated one
+ *  (lhdSetupWarningBefore) when the date is still ahead. Configured: never. */
 export function lhdSetupWarning(env, nowSec) {
   if (lhdConfig(env) !== null) return null;
-  return passwordDateState(env, nowSec) === 'open' ? null : LHD_SETUP_WARNING;
+  if (passwordDateState(env, nowSec) !== 'open') return LHD_SETUP_WARNING;
+  return lhdSetupWarningBefore(Date.parse(String(env.TEACHER_PASSWORD_UNTIL).trim()));
 }
 
 /**

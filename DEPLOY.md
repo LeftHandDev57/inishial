@@ -173,7 +173,8 @@ Go-live order for the LeftHandDev change:
 3. Add `LHD_CLIENT_ID` (and, when you want the password to end,
    `TEACHER_PASSWORD_UNTIL`; it only takes effect once the client id **and** the
    secret are both set: until then passwords keep working whatever the date, and
-   the teacher admin page warns about it) to `[vars]` **and** `[env.production.vars]` in
+   the teacher admin page warns about it, with the end date while it is still
+   ahead) to `[vars]` **and** `[env.production.vars]` in
    `wrangler.toml`: Pages with a `wrangler.toml` ignores dashboard vars.
    `LHD_ISSUER` is already there.
 4. `node scripts/migrate.mjs --remote --from 18`, BEFORE the deploy (see below).

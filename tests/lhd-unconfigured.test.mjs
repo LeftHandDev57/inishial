@@ -11,7 +11,7 @@ import { onRequestGet as status } from '../functions/api/admin/lhd/status.js';
 import { onRequestGet as setup } from '../functions/api/admin/lhd/setup.js';
 import { onRequestPost as link } from '../functions/api/admin/lhd/link.js';
 import {
-  passwordGraceActive, passwordDateState, lhdSetupWarning, LHD_SETUP_WARNING, resetLhdCaches,
+  passwordGraceActive, passwordDateState, lhdSetupWarning, lhdSetupWarningBefore, LHD_SETUP_WARNING, resetLhdCaches,
 } from '../functions/_lib/lhd.js';
 import { hashCode, verifyCode } from '../functions/_lib/codes.js';
 import { freshEnv, seedTeacher, jsonRequest, teacherCookie, TEACHER_PASSWORD, mailEnv } from './helpers.mjs';
@@ -191,13 +191,14 @@ test('the warning text is the plain sentence the owner asked for', () => {
     'LeftHandDev sign-in is not set up, so passwords are still allowed. Finish the LeftHandDev setup before teachers lose their passwords.');
 });
 
-test('lhdSetupWarning: shown only when LeftHandDev is not configured AND the date has passed, is unparseable or is unset', () => {
+test('lhdSetupWarning: shown only when LeftHandDev is not configured, and the plain one only when the date has passed, is unparseable or is unset', () => {
   const off = {};
   assert.equal(lhdSetupWarning({ ...off, TEACHER_PASSWORD_UNTIL: PAST }, NOW), LHD_SETUP_WARNING, 'passed');
   assert.equal(lhdSetupWarning({ ...off, TEACHER_PASSWORD_UNTIL: BAD }, NOW), LHD_SETUP_WARNING, 'unparseable');
   assert.equal(lhdSetupWarning({ ...off }, NOW), LHD_SETUP_WARNING, 'unset');
   assert.equal(lhdSetupWarning({ ...off, TEACHER_PASSWORD_UNTIL: '' }, NOW), LHD_SETUP_WARNING, 'blank');
-  assert.equal(lhdSetupWarning({ ...off, TEACHER_PASSWORD_UNTIL: FUTURE }, NOW), null, 'a future date is not yet a problem');
+  // A future date is not the same warning: it says the day (see the dated tests below).
+  assert.notEqual(lhdSetupWarning({ ...off, TEACHER_PASSWORD_UNTIL: FUTURE }, NOW), LHD_SETUP_WARNING);
   // Configured: never, whatever the date.
   const on = { ...LHD, SESSION_SECRET: 's' };
   for (const until of [undefined, '', FUTURE, PAST, BAD]) {
@@ -205,6 +206,33 @@ test('lhdSetupWarning: shown only when LeftHandDev is not configured AND the dat
   }
   // Half-configured counts as not configured.
   assert.equal(lhdSetupWarning({ LHD_ISSUER: ISSUER, LHD_CLIENT_ID: CLIENT_ID, APP_URL, TEACHER_PASSWORD_UNTIL: PAST }, NOW), LHD_SETUP_WARNING);
+});
+
+test('lhdSetupWarning: not configured and the end date is still ahead gives the dated warning', () => {
+  for (const [why, vars] of Object.entries(NOT_CONFIGURED)) {
+    assert.equal(lhdSetupWarning({ ...vars, TEACHER_PASSWORD_UNTIL: '2099-03-05' }, NOW),
+      'LeftHandDev sign-in is not set up yet. Teacher passwords are set to end on 2099-03-05; '
+      + 'finish the LeftHandDev setup before then, or teachers will be locked out.', why);
+  }
+});
+
+test('the date in the warning is YYYY-MM-DD in UTC, from the parsed value, never the raw string', () => {
+  const w = (until) => lhdSetupWarning({ TEACHER_PASSWORD_UNTIL: until }, NOW);
+  // A full timestamp with an offset: 23:30 at -05:00 is already the next day in UTC.
+  assert.match(w('2099-03-05T23:30:00-05:00'), /end on 2099-03-06;/);
+  assert.match(w('2099-03-05T01:00:00+09:00'), /end on 2099-03-04;/);
+  // Padding around the value and a date-only value (start of that day, UTC).
+  assert.match(w('  2099-12-31  '), /end on 2099-12-31;/);
+  // A looser spelling is normalised, and the raw text is not echoed.
+  const loose = w('March 5, 2099 12:00:00 UTC');
+  assert.match(loose, /end on 2099-03-05;/);
+  assert.doesNotMatch(loose, /March|12:00/);
+});
+
+test('configured and a future end date: no warning at all', () => {
+  const on = { ...LHD, SESSION_SECRET: 's' };
+  assert.equal(lhdSetupWarning({ ...on, TEACHER_PASSWORD_UNTIL: '2099-03-05' }, NOW), null);
+  assert.equal(lhdSetupWarning({ ...on, TEACHER_PASSWORD_UNTIL: FUTURE }, NOW), null);
 });
 
 test('GET /api/admin/lhd/setup: a signed-in teacher gets the warning only in the unconfigured case', async () => {
@@ -218,7 +246,8 @@ test('GET /api/admin/lhd/setup: a signed-in teacher gets the warning only in the
   }
   const future = bare({}, { TEACHER_PASSWORD_UNTIL: FUTURE });
   const tf = await seedTeacher(future, { email: 't@school.test' });
-  assert.deepEqual(await (await setupReq(future, await teacherCookie(future, tf))).json(), { warning: null });
+  assert.deepEqual(await (await setupReq(future, await teacherCookie(future, tf))).json(),
+    { warning: lhdSetupWarningBefore(Date.parse(FUTURE)) }, 'a future date gets the dated warning over the API too');
 
   for (const until of [PAST, BAD, undefined]) {
     const env = configured({ TEACHER_PASSWORD_UNTIL: until });

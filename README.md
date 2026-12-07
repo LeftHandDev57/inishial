@@ -108,10 +108,13 @@ password reset answer 403 for everyone. That applies **only while LeftHandDev
 sign-in is configured** (client id, client secret, issuer, `APP_URL`): if it is
 not, passwords and password reset keep working whatever the date says, so a
 half-finished setup can never lock every teacher out. In that state the teacher
-admin page shows a warning (`GET /api/admin/lhd/setup`) when the date has
+admin page shows a warning (`GET /api/admin/lhd/setup`). When the date has
 passed, is unparseable or is unset: "LeftHandDev sign-in is not set up, so
 passwords are still allowed. Finish the LeftHandDev setup before teachers lose
-their passwords." Sign-up (`/admin/signup/`) is closed.
+their passwords." When the date is still ahead: "LeftHandDev sign-in is not set
+up yet. Teacher passwords are set to end on 2027-01-31; finish the LeftHandDev
+setup before then, or teachers will be locked out." (the date is the parsed
+value in UTC, as YYYY-MM-DD). Configured: no warning. Sign-up (`/admin/signup/`) is closed.
 
 **Email verification.** `teachers.email` was never verified (nothing mailed
 it). A row is verified when it is linked **by email match**, because LeftHandDev
