@@ -117,3 +117,38 @@ SMTP_USERNAME = "inishial-no-reply@lefthanddev.com"
 MAIL_REPLY_TO = "inishial-support@lefthanddev.com"
 # MAIL_DRY_RUN is deliberately absent here: real email goes out via Stalwart.
 # SMTP_PASSWORD (the Stalwart app password) is set out of band as a secret.
+
+# ---------------------------------------------------------------------------
+# PREVIEW deployments (every pushed branch). Before this block the preview
+# inherited the top-level config, which meant a preview of any branch read and
+# wrote the PRODUCTION database. A preview has its own D1 database, `inishial-preview`
+# (created and migrated by hand; migrations in migrations/ in order), its own
+# secrets (SESSION_SECRET, CODE_SECRET, LHD_CLIENT_SECRET, set through the Pages
+# API for the preview environment, never `wrangler pages secret put`, which has no
+# preview option and writes production), and it never sends mail (MAIL_DRY_RUN).
+#
+# APP_URL and the Rauthy redirect are the branch alias of the branch being tested:
+# https://<branch>.inishial.pages.dev/api/admin/lhd/callback must be a redirect of
+# the Rauthy client. Today that alias is lhd-teacher-signin. Change it here and in
+# Rauthy for another branch.
+# ---------------------------------------------------------------------------
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "inishial-preview"
+database_id = "1e338f35-6ccf-49a1-9545-88235632bc0f"
+
+[env.preview.vars]
+ADMIN_EMAILS = ""
+TEACHER_DOMAINS = ""
+OLLAMA_HOST = "https://ollama.com"
+OLLAMA_MODEL = "minimax-m3"
+OLLAMA_HIDE = "kimi-k3"
+APP_URL = "https://lhd-teacher-signin.inishial.pages.dev"
+LHD_ISSUER = "https://login.lefthanddev.com/auth/v1"
+LHD_CLIENT_ID = "inishial"
+SMTP_HOSTNAME = "smtp.huffpalmer.fyi"
+SMTP_PORT = "465"
+SMTP_FROM_NAME = "iniSHial"
+SMTP_USERNAME = "inishial-no-reply@lefthanddev.com"
+MAIL_REPLY_TO = "inishial-support@lefthanddev.com"
+MAIL_DRY_RUN = "1"
