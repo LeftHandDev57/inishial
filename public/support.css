@@ -1,0 +1,54 @@
+/* The Ko-fi support button and panel (support.js). Colours are the notebook
+ * tokens from app.css, so it follows light and dark with the rest of the page:
+ * the same marker band as every other button, the same paper for the panel.
+ *
+ * Bottom right, in the row of the theme toggle and just left of it (the toggle
+ * is 2.6rem wide at right: 1rem). The panel opens upward from the button. */
+.ini-support {
+  position: fixed; z-index: 31;
+  right: calc(1rem + 2.6rem + .6rem);
+  bottom: 1rem;
+  display: grid; justify-items: end; gap: .6rem;
+  font-family: var(--font-body);
+  color: var(--ink);
+}
+.ini-support [hidden] { display: none; }
+
+.ini-support section {
+  box-sizing: border-box;
+  width: min(17rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 6rem); overflow: auto;
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--ring);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-paper);
+}
+.ini-support header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.ini-support h2 { font: 700 1rem/1.4 var(--font-body); margin: 0; letter-spacing: 0; }
+.ini-support p { margin: .4rem 0 .65rem; font-size: .9rem; line-height: 1.45; }
+/* The QR sits on white whatever the theme: a code on a dark ground does not scan. */
+.ini-support img { display: block; max-width: 100%; height: auto; margin: .45rem auto .8rem; background: #fff; padding: .35rem; border-radius: var(--radius-sm); }
+
+/* Launch and pay reuse the page's marker-band button; only the size is ours,
+   since the global button is two ruled lines tall. */
+.ini-support .ini-launch, .ini-support .ini-pay {
+  min-height: 2.6rem; line-height: 1.2; padding: 0 1rem; font-size: .95rem;
+  box-shadow: var(--shadow-soft);
+}
+.ini-support .ini-pay { display: flex; text-align: center; }
+.ini-support .ini-close {
+  min-height: 0; width: 2.2rem; height: 2.2rem; padding: 0;
+  background: transparent; border-color: transparent; box-shadow: none;
+  color: var(--ink); font-size: 1.5rem; line-height: 1;
+}
+.ini-support .ini-close:hover { background: var(--sand); }
+
+@media (max-width: 30rem) {
+  /* A phone: the toggle and this button share the row, so keep the label short and tight. */
+  .ini-support { right: calc(.75rem + 2.6rem + .5rem); bottom: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ini-support * { transition: none; }
+}
+@media print { .ini-support { display: none; } }

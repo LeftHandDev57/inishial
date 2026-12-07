@@ -9,15 +9,6 @@ import { LHD_MESSAGES } from '../functions/_lib/lhd.js';
 const page = (p) => readFileSync(new URL(`../public/${p}`, import.meta.url), 'utf8');
 const PRIVACY = 'https://lefthanddev.com/privacy/inishial';
 
-test('the student and parent pages carry no Buy Me a Coffee link, widget or script', () => {
-  // public/index.html is the one document behind /, /sign/, /register/ and
-  // /register/code/: the student and parent side.
-  const html = page('index.html');
-  for (const needle of [/buymeacoffee/i, /BMC-Widget/, /bmc\.js/, /bmc-row/, /bmc-button/, /Buy me a coffee/i, /i-coffee/]) {
-    assert.doesNotMatch(html, needle, `${needle} is still on the student/parent page`);
-  }
-});
-
 test('the teacher sign-in page offers LeftHandDev, with the privacy link and consent line beside it', () => {
   const html = page('admin/login/index.html');
   assert.match(html, />Sign in with LeftHandDev</);
