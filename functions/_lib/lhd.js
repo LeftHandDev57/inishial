@@ -251,8 +251,9 @@ export async function verifyIdToken(env, idToken, { nonce, nowSec }) {
   } catch { sigOk = false; }
   if (!sigOk) throw bad('signature');
 
-  // Exactly the issuer the provider's own discovery document names.
-  if (claims.iss !== doc.issuer) throw bad('iss');
+  // The issuer WE configured (a trailing slash is the only latitude), not merely
+  // whatever the discovery document says: the two are checked independently.
+  if (typeof claims.iss !== 'string' || claims.iss.replace(/\/+$/, '') !== cfg.issuer) throw bad('iss');
 
   const aud = claims.aud;
   const audOk = typeof aud === 'string'
