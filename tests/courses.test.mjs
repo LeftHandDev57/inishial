@@ -8,10 +8,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshEnv, ADMIN_HEADERS as ADMIN, jsonRequest, cookieFrom, seedStudent, seedAccount, seedSyllabus } from './helpers.mjs';
+import { freshEnv, ADMIN_HEADERS as ADMIN, jsonRequest, cookieFrom, seedStudent, seedAccount, seedSyllabus, signup } from './helpers.mjs';
 import { onRequestPost, onRequestPatch, onRequestDelete } from '../functions/api/admin/courses.js';
 import { onRequestGet as listCourses } from '../functions/api/admin/roster.js';
-import { onRequestPost as signup } from '../functions/api/admin/signup.js';
 
 const create = (env, name, headers = ADMIN) =>
   onRequestPost({

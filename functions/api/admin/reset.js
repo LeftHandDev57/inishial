@@ -30,6 +30,13 @@ import { hashCode, verifyCode } from '../../_lib/codes.js';
 import { hit, clientIp } from '../../_lib/ratelimit.js';
 import { sendPasswordReset } from '../../_lib/mail.js';
 import { normalizeEmail, looksLikeEmail, passwordProblem } from '../../_lib/teachers.js';
+import { passwordGraceActive } from '../../_lib/lhd.js';
+
+// Only while the old password is still accepted (TEACHER_PASSWORD_UNTIL), and only
+// for a row that has not linked LeftHandDev: a linked row's password is dead, so a
+// reset would hand out a new one that cannot be used -- or, worse, mail a link to
+// an address that was never verified.
+const ENDED = 'Teachers now sign in with LeftHandDev, so passwords are not reset here any more.';
 
 // Long enough to walk to a different device and find the mail; short enough
 // that a link left in an inbox is not a standing key to the account.
@@ -50,11 +57,12 @@ function generateToken() {
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return serverMisconfigured('the DB binding');
 
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!passwordGraceActive(env, nowSec)) return json({ error: ENDED }, 403);
+
   const body = await readJson(request);
   const email = normalizeEmail(body?.email);
   if (!email || !looksLikeEmail(email)) return badRequest('Enter your email address.');
-
-  const nowSec = Math.floor(Date.now() / 1000);
 
   // Per IP. Tight, because the honest rate is a couple of resets a term and
   // anything faster is either someone walking a list of addresses or trying to
@@ -65,10 +73,11 @@ export async function onRequestPost({ request, env }) {
       { 'Retry-After': String(limit.retryAfter) });
   }
 
-  const teacher = await env.DB.prepare('SELECT id FROM teachers WHERE email = ?1').bind(email).first();
+  const teacher = await env.DB.prepare('SELECT id, lhd_sub FROM teachers WHERE email = ?1').bind(email).first();
 
-  // No account: stop here, and say exactly what the success path says.
-  if (!teacher) return json({ ok: true, message: SENT });
+  // No account, or one that is linked to LeftHandDev (its password is dead): stop
+  // here, and say exactly what the success path says.
+  if (!teacher || teacher.lhd_sub) return json({ ok: true, message: SENT });
 
   const token = generateToken();
   await env.DB.prepare(
@@ -99,12 +108,13 @@ export async function onRequestPost({ request, env }) {
 export async function onRequestPut({ request, env }) {
   if (!env.DB) return serverMisconfigured('the DB binding');
 
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!passwordGraceActive(env, nowSec)) return json({ error: ENDED }, 403);
+
   const body = await readJson(request);
   const token = String(body?.token ?? '').trim();
   const password = String(body?.password ?? '');
   if (!token) return badRequest('That reset link is not valid. Ask for a new one.');
-
-  const nowSec = Math.floor(Date.now() / 1000);
 
   // Rate limited too: this endpoint takes a guessable-in-principle secret, and
   // an unlimited one would be an offline attack with extra steps.
@@ -119,7 +129,7 @@ export async function onRequestPut({ request, env }) {
   // also disclose which account it belongs to. In practice this is one row:
   // resets are rare and live for half an hour.
   const { results: rows = [] } = await env.DB.prepare(
-    'SELECT id, email, reset_hash FROM teachers WHERE reset_hash IS NOT NULL AND reset_expires_at > ?1',
+    'SELECT id, email, reset_hash FROM teachers WHERE reset_hash IS NOT NULL AND reset_expires_at > ?1 AND lhd_sub IS NULL',
   ).bind(nowSec).all();
 
   let teacher = null;

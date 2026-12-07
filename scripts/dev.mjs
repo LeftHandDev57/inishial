@@ -99,6 +99,17 @@ function tomlVar(name) {
   return (toml.match(new RegExp(`^\\s*${name}\\s*=\\s*"([^"]*)"`, 'm')) || [])[1] || '';
 }
 
+// Teacher sign-up is closed in production (teachers sign in with LeftHandDev), so
+// the local database gets one teacher of its own, who owns the seeded classes.
+// Local only: this file never runs in production, and the password is not a secret.
+const DEV_TEACHER_PASSWORD = 'local dev teacher password';
+if (!db.prepare('SELECT id FROM teachers WHERE email = ?').get(DEV_ADMIN)) {
+  const sch = db.prepare('SELECT id FROM schools ORDER BY id LIMIT 1').get()
+    ?? { id: Number(db.prepare('INSERT INTO schools (name) VALUES (?)').run('Local School').lastInsertRowid) };
+  db.prepare('INSERT INTO teachers (email, password_hash, school_id, created_at) VALUES (?, ?, ?, ?)')
+    .run(DEV_ADMIN, await hashCode(DEV_TEACHER_PASSWORD), sch.id, Math.floor(Date.now() / 1000));
+}
+
 const env = {
   DB: d1(db),
   SESSION_SECRET: 'local-dev-secret-do-not-use-in-production',
@@ -308,6 +319,10 @@ const ROUTES = {
   '/api/admin/login': () => import('../functions/api/admin/login.js'),
   '/api/admin/signup': () => import('../functions/api/admin/signup.js'),
   '/api/admin/reset': () => import('../functions/api/admin/reset.js'),
+  '/api/admin/lhd/start': () => import('../functions/api/admin/lhd/start.js'),
+  '/api/admin/lhd/callback': () => import('../functions/api/admin/lhd/callback.js'),
+  '/api/admin/lhd/link': () => import('../functions/api/admin/lhd/link.js'),
+  '/api/admin/lhd/status': () => import('../functions/api/admin/lhd/status.js'),
   '/api/admin/models': () => import('../functions/api/admin/models.js'),
   '/admin/signed': () => import('../functions/admin/signed.js'),
 };
@@ -417,6 +432,8 @@ const demo = await seedDemo(db, {
 // Built as lines rather than inline in the banner: nesting a .map().join() with
 // its own newline inside a template literal is how the last two escaping bugs
 // in this file happened.
+db.prepare('UPDATE courses SET owner_id = (SELECT id FROM teachers WHERE email = ?) WHERE owner_id IS NULL').run(DEV_ADMIN);
+
 const demoLines = (demo.added
   ? [
     `    ${demo.active} active students, ${demo.dropped} dropped, ${demo.codes} with codes, ${demo.signatures} signatures`,
@@ -436,10 +453,8 @@ const demoLines = (demo.added
 // No shared admin password any more -- the credential was retired, so there is
 // nothing to seed here.
 //
-// Sign a teacher up at /admin/signup/ to reach the admin side. Use
-// teacher@school.edu (this file's ADMIN_EMAILS) and that first account adopts
-// the seeded classes, which are imported without an owner; any other address
-// signs in fine but starts with nothing to look at.
+// Sign in at /admin/login/ as the local teacher seeded above. That teacher owns
+// the seeded classes, which are imported without an owner and adopted just below.
 //
 // DEV_FAKE_ACCESS=1 stamps a Cloudflare Access identity on /admin/* instead,
 // for exercising that gate. It is OFF by default, so the local run uses the
@@ -472,8 +487,7 @@ createServer(async (req, res) => {
   http://localhost:${PORT}/              landing
   http://localhost:${PORT}/register/     student sign-up   (D: ID 123459, last Student)
   http://localhost:${PORT}/sign/         parent or student (A: 123456@p1 + ${DEMO_CODE})
-  http://localhost:${PORT}/admin/login/  teacher sign-in   (sign one up first)
-  http://localhost:${PORT}/admin/signup/ teacher sign-up   (any @school.edu address)
+  http://localhost:${PORT}/admin/login/  teacher sign-in   (${DEV_ADMIN} / ${DEV_TEACHER_PASSWORD})
 
   Test students -- /sign/ takes a USERNAME and a code, nothing else.
   Usernames are <id>@s1 for the student and <id>@p1 for the parent; the 1 is

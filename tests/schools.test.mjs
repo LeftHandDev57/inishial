@@ -9,10 +9,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshEnv, ADMIN_HEADERS, jsonRequest, cookieFrom } from './helpers.mjs';
+import { freshEnv, ADMIN_HEADERS, jsonRequest, cookieFrom, signup } from './helpers.mjs';
 import { onRequestGet as lookup } from '../functions/api/schools.js';
 import { onRequestGet as getSchool, onRequestPatch as patchSchool } from '../functions/api/admin/school.js';
-import { onRequestPost as signup } from '../functions/api/admin/signup.js';
 import { signSession, sessionCookie } from '../functions/_lib/session.js';
 
 const lookupReq = (env, q) => lookup({ request: new Request(`https://x/api/schools${q !== undefined ? `?q=${encodeURIComponent(q)}` : ''}`), env });

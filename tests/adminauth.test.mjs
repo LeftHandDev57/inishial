@@ -5,10 +5,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshEnv, seedStudent, seedAccount, ADMIN_HEADERS, jsonRequest, cookieFrom, parentLogin } from './helpers.mjs';
+import { freshEnv, seedStudent, seedAccount, ADMIN_HEADERS, jsonRequest, cookieFrom, parentLogin, signup } from './helpers.mjs';
 import { hashCode } from '../functions/_lib/codes.js';
 import { onRequestPost as adminLogin, onRequestDelete as adminLogout } from '../functions/api/admin/login.js';
-import { onRequestPost as signup } from '../functions/api/admin/signup.js';
 import { onRequestGet as rosterSummary } from '../functions/api/admin/roster.js';
 import { onRequestGet as progress } from '../functions/api/admin/progress.js';
 import { onRequestGet as credentials } from '../functions/api/admin/credentials.js';

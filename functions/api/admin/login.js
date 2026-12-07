@@ -25,6 +25,7 @@
 // unowned courses only, never a teacher's.
 
 import { json, badRequest, serverMisconfigured, readJson } from '../../_lib/http.js';
+import { passwordGraceActive, usableHash, promptCookie, jsonWithCookies } from '../../_lib/lhd.js';
 import { verifyCode } from '../../_lib/codes.js';
 import { hit, reset, clientIp } from '../../_lib/ratelimit.js';
 import {
@@ -36,6 +37,14 @@ export async function onRequestPost({ request, env }) {
   if (!env.DB) return serverMisconfigured('the DB binding');
   if (!env.SESSION_SECRET) return serverMisconfigured('SESSION_SECRET');
 
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  // The password is on its way out: teachers sign in with LeftHandDev. Until
+  // TEACHER_PASSWORD_UNTIL an unlinked teacher still may (a grace period to link);
+  // after it, nobody may. Answered before the body is even read, so it says
+  // nothing about any address.
+  if (!passwordGraceActive(env, nowSec)) return json({ error: PASSWORD_ENDED }, 403);
+
   const body = await readJson(request);
   const email = normalizeEmail(body?.email);
   const password = String(body?.password ?? '');
@@ -43,7 +52,6 @@ export async function onRequestPost({ request, env }) {
   if (!email) return badRequest('Enter your school email address.');
   if (!password) return badRequest('Enter your password.');
 
-  const nowSec = Math.floor(Date.now() / 1000);
   const ip = clientIp(request);
 
   // Per IP, not per account: limiting per account would let anyone lock a
@@ -57,14 +65,23 @@ export async function onRequestPost({ request, env }) {
 
   // verifyCode is PBKDF2 + constant-time compare; reused rather than
   // reimplemented so there is one hashing path in the app, not two.
-  const teacher = await env.DB.prepare('SELECT id, password_hash, session_gen FROM teachers WHERE email = ?1')
+  const teacher = await env.DB.prepare('SELECT id, password_hash, session_gen, lhd_sub FROM teachers WHERE email = ?1')
     .bind(email).first();
   // Same message and the same work either way. Skipping the hash when no such
   // teacher exists would answer "does this address have an account?" in the
   // response time, which is exactly what the domain gate is trying not to
   // give away.
-  const ok = await verifyCode(password, teacher?.password_hash ?? DUMMY_HASH);
+  // usableHash also covers an invite row, whose hash is the sentinel `lhd-only`.
+  const ok = await verifyCode(password, usableHash(teacher?.password_hash));
   if (!teacher || !ok) return json({ error: 'Incorrect email or password.' }, 401);
+
+  // A teacher who has linked LeftHandDev can no longer sign in with the password,
+  // starting that moment: no grace for linked rows. teachers.email was never
+  // verified, so a stranger who later came to hold the old address (or guessed
+  // the old password) must not keep a working way in once the real owner has
+  // proved their mailbox with LeftHandDev. Reached only with the RIGHT password,
+  // so a wrong guess learns nothing about who has linked.
+  if (teacher.lhd_sub) return json({ error: LINKED }, 403);
 
   await reset(env.DB, `admin:${ip}`);
   await env.DB.prepare('UPDATE teachers SET last_login_at = ?1 WHERE id = ?2').bind(nowSec, teacher.id).run();
@@ -77,9 +94,8 @@ export async function onRequestPost({ request, env }) {
   return json({ ok: true, email }, 200, { 'Set-Cookie': sessionCookie(token) });
 }
 
-// A real PBKDF2 hash of a value nothing can submit, so the no-such-teacher path
-// costs the same 100k iterations as a wrong password against a real account.
-const DUMMY_HASH = 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+const PASSWORD_ENDED = 'Teachers now sign in with LeftHandDev. Use the Sign in with LeftHandDev button.';
+const LINKED = 'This account is connected to LeftHandDev, so the old password no longer works. Use the Sign in with LeftHandDev button.';
 
 /**
  * Sign out.
@@ -102,5 +118,8 @@ export async function onRequestDelete({ request, env }) {
   if (claims?.role === 'teacher' && claims.sub) {
     await revokeTeacher(env, claims.sub);
   }
-  return json({ ok: true }, 200, { 'Set-Cookie': clearCookie() });
+  // The marker makes the next LeftHandDev sign-in ask for credentials again
+  // (prompt=login). LeftHandDev keeps its own session; without this a shared
+  // Chromebook would sign the next person in as the last teacher.
+  return jsonWithCookies({ ok: true }, 200, [clearCookie(), promptCookie()]);
 }

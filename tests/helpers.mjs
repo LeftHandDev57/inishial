@@ -380,3 +380,56 @@ export function mailEnv(extra = {}, smtp = {}) {
   // patched any more, so there is nothing to undo.
   return { env, sent, calls, restore: () => {} };
 }
+
+// ---- teachers ----
+//
+// Self-service teacher sign-up is CLOSED (api/admin/signup.js answers 403), so
+// tests that need a teacher put the row in the database directly, the way an
+// operator would. Same columns, same hash, same school lookup as the old handler.
+
+export const TEACHER_PASSWORD = 'correct-horse-battery-staple';
+
+/** Insert a teacher (and their school) and return { id, email }. `password: null`
+ *  gives the invite sentinel `lhd-only`, a hash nothing can verify. */
+export async function seedTeacher(env, {
+  email, password = TEACHER_PASSWORD, school = 'Test School', name = null, lhdSub = null, createdAt = 1000,
+} = {}) {
+  const db = env._raw;
+  let schoolId = db.prepare('SELECT id FROM schools WHERE name = ? COLLATE NOCASE').get(school)?.id;
+  if (!schoolId) schoolId = Number(db.prepare('INSERT INTO schools (name) VALUES (?)').run(school).lastInsertRowid);
+  const hash = password === null ? 'lhd-only' : await hashCode(password);
+  const id = Number(db.prepare(
+    'INSERT INTO teachers (email, name, password_hash, school_id, created_at, lhd_sub, lhd_linked_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(email.toLowerCase(), name, hash, schoolId, createdAt, lhdSub, lhdSub ? createdAt : null).lastInsertRowid);
+  return { id, email: email.toLowerCase() };
+}
+
+/** A signed teacher session cookie for an existing row, as login would mint it. */
+export async function teacherCookie(env, teacher) {
+  const { signSession, sessionCookie } = await import('../functions/_lib/session.js');
+  const gen = env._raw.prepare('SELECT session_gen FROM teachers WHERE id = ?').get(teacher.id).session_gen;
+  const token = await signSession(env, teacher.id, 'teacher', Math.floor(Date.now() / 1000), { email: teacher.email, gen });
+  return sessionCookie(token).split(';')[0];
+}
+
+/**
+ * Stand-in for the old sign-up handler, for the many tests that only need "a
+ * teacher with a session". Mirrors what it did (school find-or-create, the
+ * owner adopting unowned courses) so those tests keep exercising what they did.
+ * Returns a Response with the session cookie, like the handler did.
+ */
+export async function signup({ request, env }) {
+  const { signSession, sessionCookie } = await import('../functions/_lib/session.js');
+  const body = await request.json();
+  const t = await seedTeacher(env, {
+    email: body.email, password: body.password, school: body.school || 'Test School', name: body.name || null,
+    createdAt: Math.floor(Date.now() / 1000),
+  });
+  const owners = String(env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const isOwner = owners.length ? owners.includes(t.email) : env._raw.prepare('SELECT COUNT(*) AS n FROM teachers').get().n === 1;
+  if (isOwner) env._raw.prepare('UPDATE courses SET owner_id = ? WHERE owner_id IS NULL').run(t.id);
+  const token = await signSession(env, t.id, 'teacher', Math.floor(Date.now() / 1000), { email: t.email });
+  return new Response(JSON.stringify({ ok: true, email: t.email }), {
+    status: 200, headers: { 'Content-Type': 'application/json', 'Set-Cookie': sessionCookie(token) },
+  });
+}

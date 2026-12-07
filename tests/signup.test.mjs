@@ -1,17 +1,17 @@
-// Teacher sign-up, and the course isolation it exists to make possible.
+// Course isolation between teachers, and the pure helpers behind the old sign-up.
 //
-// Two things are being pinned here, and the second is the one that matters:
+// Teachers are no longer created by a public sign-up (it is closed: see
+// tests/lhd-password.test.mjs); `create` below seeds a row the way an operator
+// would. What is pinned here is the part that outlived sign-up:
 //
-//   1. Only an address at the school's domain can create an account.
-//   2. An account sees ONLY its own courses. Rosters carry student names,
+//   An account sees ONLY its own courses. Rosters carry student names,
 //      student IDs and parent email addresses, so one teacher reading another
 //      teacher's class is a PII disclosure, not a UI wart.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshEnv, seedStudent, seedSyllabus, seedAccount, ADMIN_HEADERS, jsonRequest, cookieFrom } from './helpers.mjs';
+import { freshEnv, seedStudent, seedSyllabus, seedAccount, ADMIN_HEADERS, jsonRequest, cookieFrom, signup } from './helpers.mjs';
 import { hashCode } from '../functions/_lib/codes.js';
-import { onRequestPost as signup, onRequestGet as signupInfo } from '../functions/api/admin/signup.js';
 import { onRequestPost as login } from '../functions/api/admin/login.js';
 import { onRequestGet as courses } from '../functions/api/admin/roster.js';
 import { onRequestGet as progress } from '../functions/api/admin/progress.js';
@@ -43,28 +43,12 @@ async function teacher(e, email) {
 
 // ---- the domain gate ----
 
-test('an address at the school domain gets an account', async () => {
+test('a seeded teacher gets a session (the helper stands in for the old sign-up)', async () => {
   const e = env();
   const res = await create(e, 'S.Huff@' + DOMAIN, PASSWORD, 'S. Huff');
   assert.equal(res.status, 200);
   assert.equal((await res.json()).email, 's.huff@' + DOMAIN, 'stored and returned lowercased');
   assert.match(res.headers.get('Set-Cookie'), /HttpOnly/, 'sign-up signs you in');
-});
-
-test('an address anywhere else is refused', async () => {
-  const e = env();
-  for (const email of ['teacher@gmail.com', 'teacher@notpvhs.example.org', `teacher@evil.com#@${DOMAIN}`]) {
-    const res = await create(e, email);
-    assert.equal(res.status, 400, `${email} was let through`);
-  }
-});
-
-test('a lookalike domain that merely ends the right way is refused', async () => {
-  // `endsWith` on the whole address is the classic mistake here: it accepts
-  // both of these, and the second is a domain an attacker can register.
-  const e = env();
-  assert.equal((await create(e, `teacher@x${DOMAIN}`)).status, 400);
-  assert.equal((await create(e, `teacher@evil-${DOMAIN}`)).status, 400);
 });
 
 test('subdomains are opt-in, not automatic', () => {
@@ -74,52 +58,12 @@ test('subdomains are opt-in, not automatic', () => {
   assert.equal(domainAllowed('t@notschool.org', ['.school.org']), false);
 });
 
-test('no configured domain means sign-up is open to anyone', async () => {
-  // Deliberately the reverse of how this started. An unset TEACHER_DOMAINS used
-  // to close sign-up entirely, on the reasoning that a missing allowlist must
-  // never read as "allow everything". Sign-up is now meant to be open to anyone
-  // who finds the site, so unset IS the configuration and the allowlist is an
-  // opt-in restriction. The test below still pins the restriction working when
-  // it is set, which is the half that protects a school that wants one.
-  const e = freshEnv({ TEACHER_DOMAINS: '' });
-  assert.equal((await create(e, 'anyone@anywhere.com')).status, 200);
-  assert.equal(domainAllowed('t@school.org', []), true, 'an empty list allows any address');
-  assert.equal((await signupInfo({ env: e }).json()).available, true);
-});
-
-test('a configured domain still shuts everyone else out', async () => {
-  // The half that must not regress: opening the default cannot quietly open the
-  // gate for a school that asked for one.
-  const e = env();
-  assert.equal((await create(e, 'teacher@gmail.com')).status, 400);
-  assert.equal(domainAllowed('t@gmail.com', ['school.org']), false);
-});
-
-test('the page is told which domains to ask for', async () => {
-  const body = await signupInfo({ env: env() }).json();
-  assert.equal(body.available, true);
-  assert.deepEqual(body.domains, [DOMAIN]);
-});
-
 test('listFrom tolerates the spacing people actually type', () => {
   assert.deepEqual(listFrom(' A.org , b.ORG ,,'), ['a.org', 'b.org']);
   assert.deepEqual(listFrom(undefined), []);
 });
 
-test('a malformed address is refused before the domain check', async () => {
-  const e = env();
-  for (const bad of ['', 'teacher', 'teacher@', '@' + DOMAIN, 'a b@' + DOMAIN, 'teacher@localhost']) {
-    assert.equal((await create(e, bad)).status, 400, `${bad} was accepted`);
-  }
-  assert.equal(looksLikeEmail('a.b+tag@sub.school.org'), true, 'ordinary addresses still pass');
-});
-
 // ---- passwords ----
-
-test('a short password is refused', async () => {
-  assert.equal((await create(env(), 'a@' + DOMAIN, 'short')).status, 400);
-  assert.match(passwordProblem('short'), /12 characters/);
-});
 
 test('a password containing the email address is refused', () => {
   assert.match(passwordProblem('SHuff-SHuff-SHuff', 'shuff@' + DOMAIN), /email address/);
@@ -135,14 +79,6 @@ test('the password is stored hashed, never in the clear', async () => {
 });
 
 // ---- one account per address ----
-
-test('the same address cannot be claimed twice', async () => {
-  const e = env();
-  assert.equal((await create(e, 'a@' + DOMAIN)).status, 200);
-  const res = await create(e, 'A@' + DOMAIN, 'a different password entirely');
-  assert.equal(res.status, 409, 'case must not be a way around the unique index');
-  assert.equal((await res.json()).taken, true);
-});
 
 // ---- sign-in ----
 
@@ -372,21 +308,16 @@ test('signing up with a different school name creates a separate school row', as
     'two different names stay two different schools, and neither collapses into the other');
 });
 
-test('signing up with no school name is rejected', async () => {
-  const e = env();
-  for (const school of ['', '   ']) {
-    const res = await signup({ request: jsonRequest('https://x/api/admin/signup', { email: 'missing@' + DOMAIN, password: PASSWORD, school }), env: e });
-    assert.equal(res.status, 400, `school "${school}" should be rejected`);
-    assert.match((await res.json()).error, /school/i);
-  }
-  assert.equal(e._raw.prepare('SELECT COUNT(*) AS n FROM teachers').get().n, 0, 'no teacher row created');
-});
-
 // ---- rate limiting ----
 
-test('sign-up is rate limited', async () => {
+
+// ---- sign-up is closed ----
+
+test('the sign-up endpoint creates nothing and says why', async () => {
+  const { onRequestPost, onRequestGet } = await import('../functions/api/admin/signup.js');
   const e = env();
-  const codes = [];
-  for (let i = 0; i < 7; i++) codes.push((await create(e, `t${i}@` + DOMAIN)).status);
-  assert.ok(codes.includes(429), `expected a 429 among ${codes}`);
+  const res = await onRequestPost({ request: jsonRequest('https://x/api/admin/signup', { email: 'a@' + DOMAIN, password: PASSWORD, school: 'S' }), env: e });
+  assert.equal(res.status, 403);
+  assert.equal(e._raw.prepare('SELECT COUNT(*) AS n FROM teachers').get().n, 0);
+  assert.equal((await onRequestGet({ env: e }).json()).available, false);
 });

@@ -13,8 +13,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshEnv, mailEnv, jsonRequest, cookieFrom } from './helpers.mjs';
-import { onRequestPost as signup } from '../functions/api/admin/signup.js';
+import { freshEnv, mailEnv, jsonRequest, cookieFrom, signup } from './helpers.mjs';
 import { onRequestPost as adminLogin } from '../functions/api/admin/login.js';
 import { onRequestPost as askReset, onRequestPut as setPassword } from '../functions/api/admin/reset.js';
 import { onRequestGet as credentials } from '../functions/api/admin/credentials.js';
