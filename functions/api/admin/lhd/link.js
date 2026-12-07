@@ -26,6 +26,15 @@ import {
 const BAD_LINK = 'That sign-in has timed out. Go back to the sign-in page and choose Sign in with LeftHandDev again.';
 const WRONG = 'Incorrect email or password for the old account.';
 
+/** Which LeftHandDev account the page is connecting: the address in the signed
+ *  link cookie (the teacher's own), so they can tell they came in as the right one. */
+export async function onRequestGet({ request, env }) {
+  if (!lhdConfig(env)) return jsonWithCookies({ error: 'Sign-in with LeftHandDev is not set up on this site yet.' }, 503);
+  const claims = await verifyBlob(env, 'lhd-link', readCookie(request, LINK_COOKIE), Math.floor(Date.now() / 1000));
+  if (!claims) return jsonWithCookies({ error: BAD_LINK }, 400);
+  return jsonWithCookies({ email: claims.email }, 200, [], { 'Cache-Control': 'no-store' });
+}
+
 export async function onRequestPost({ request, env }) {
   const cfg = lhdConfig(env);
   if (!cfg || !env.DB) return jsonWithCookies({ error: 'Sign-in with LeftHandDev is not set up on this site yet.' }, 503);

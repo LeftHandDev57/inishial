@@ -3,19 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Set up a teacher account · iniSHial</title>
+<title>Teacher accounts · iniSHial</title>
 <link rel="stylesheet" href="/app.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script>try{var t=localStorage.getItem("inishial:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <script src="/ui.js" defer></script>
 </head>
 <!--
-  Self-service teacher sign-up, gated on the school's email domain.
-
-  The gate is enforced server-side in functions/api/admin/signup.js. Everything
-  this page does with the domain list is presentation: telling someone the rule
-  before they type is the difference between a form that works and one that
-  rejects them twice.
+  Teacher sign-up is closed. Teachers sign in with LeftHandDev, and an operator
+  adds the teacher first (functions/api/admin/signup.js answers 403). This page is
+  kept so an old bookmark or link says so instead of 404ing.
 -->
 <body>
 <a class="skip" href="#main">Skip to the page</a>
@@ -23,7 +20,6 @@
   <a class="brand" href="/">ini<span class="sh">SH</span>ial</a>
   <ul class="nav-main">
     <li><a class="to-icon" href="/admin/login/" title="Teacher sign-in"><svg class="icon only" aria-hidden="true"><use href="/icons.svg#i-signin"/></svg><span class="label">Teacher sign-in</span></a></li>
-    <li><a class="to-icon" href="/admin/signup/" title="Set up a teacher account"><svg class="icon only" aria-hidden="true"><use href="/icons.svg#i-person-plus"/></svg><span class="label">Set up a teacher account</span></a></li>
   </ul>
   <div class="nav-end">
     
@@ -32,150 +28,16 @@
 </nav></header>
 
 <main id="main" tabindex="-1">
-  <h1>Set up a teacher account</h1>
-  <p class="muted" id="whoFor">Anyone teaching a course can set one up. Your classes,
-    rosters and syllabus are yours, other teachers cannot see them.</p>
-
-  <form id="form" class="card plain" hidden novalidate>
-    <label for="email">Email address
-      <span class="hint" id="emailHint">This is how you sign in. Nothing is emailed to it.</span></label>
-    <input id="email" name="email" type="email" autocomplete="email" required autofocus>
-
-    <label for="name">Your name <span class="hint">(optional)</span>
-      <span class="hint">Shown on roster imports, so you can tell yours from a colleague's.</span></label>
-    <input id="name" name="name" type="text" autocomplete="name">
-
-    <label for="school">School name
-      <span class="hint">Start typing to see schools already on this install. If yours is
-        not listed, search the area and pick the real one — creating a school by typing
-        a made-up spelling means a second row for a school that already exists.</span></label>
-    <input id="school" name="school" data-school-picker data-school-panel="schoolSearch" type="text" maxlength="120" required autocomplete="off">
-    <div id="schoolSearch" hidden>
-      <p class="muted small" data-role="note"></p>
-      <div data-role="list"></div>
-      <p class="small muted" data-role="attribution"></p>
-    </div>
-
-    <label for="password">Pick a password
-      <span class="hint">At least 12 characters. Length beats punctuation: a short phrase
-        you'll remember is stronger than <span class="mark">P@ssw0rd</span>.</span></label>
-    <input id="password" type="password" autocomplete="new-password" required>
-
-    <label for="confirm">Type it again</label>
-    <input id="confirm" type="password" autocomplete="new-password" required>
-
-    <div id="msg" hidden></div>
-    <p><button id="submit" type="submit">Create my account</button></p>
-  </form>
-
-  <p class="small muted">Already have one? <a href="/admin/login/">Sign in</a>.</p>
-  <p class="small muted">This holds student names, student IDs and parent email addresses.
-    Use a password you don't use anywhere else.</p>
+  <h1>Teacher accounts</h1>
+  <p class="muted">iniSHial does not create teacher accounts from a form any more.
+    Teachers sign in with LeftHandDev, and the person who runs your iniSHial adds you first.</p>
+  <p><a class="button" href="/admin/login/">Go to teacher sign-in</a></p>
 </main>
-
-<script>
-const form = document.getElementById('form');
-const msg = document.getElementById('msg');
-const submit = document.getElementById('submit');
-const email = document.getElementById('email');
-const school = document.getElementById('school');
-const password = document.getElementById('password');
-const confirm = document.getElementById('confirm');
-
-function show(text, kind = 'error') {
-  msg.hidden = false;
-  msg.className = 'notice ' + kind;
-  msg.textContent = text;
-}
-
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-// Ask the server which domains it accepts, and say so before anyone types.
-// Failing soft here shows the form rather than hiding it: the POST re-checks
-// everything, so the worst case is one rejected submission instead of a
-// teacher who cannot find the page.
-(async () => {
-  try {
-    const res = await fetch('/api/admin/signup');
-    const body = await res.json();
-    // Only the domain list is read now. The endpoint answers `available: true`
-    // unconditionally -- unset TEACHER_DOMAINS means open, not closed -- so the
-    // "sign-up isn't turned on" notice this page used to carry could never be
-    // reached, and a reader who hit a problem would never have seen it.
-    //
-    // Narrow the copy only when a school has actually configured a restriction.
-    // The page should not invent a rule nobody enforces.
-    if (body.domains.length) {
-      const list = body.domains.map((d) => (d.startsWith('.') ? '@…' + d : '@' + d));
-      document.getElementById('whoFor').textContent =
-        'For teachers at ' + list.join(' or ') + '. Your classes, rosters and '
-        + 'syllabus are yours, other teachers cannot see them.';
-      document.getElementById('emailHint').textContent =
-        'Has to end in ' + list.join(' or ') + '.';
-    }
-  } catch {
-    /* leave the generic copy in place */
-  }
-
-  // School picker: the dropdown (seeded schools + Nominatim search) is wired
-  // by /ui.js -- initSchoolPicker() -- once the seeded list has loaded. The
-  // field still submits as plain text, so an empty dropdown just means free
-  // text, which the server accepts and creates on no-match.
-  form.hidden = false;
-})();
-
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  msg.hidden = true;
-
-  // Checked here as well as on the server: the server never sees `confirm`, so
-  // a mistyped password would otherwise become an account nobody can sign in to.
-  if (password.value !== confirm.value) {
-    show('Those two passwords are different.');
-    confirm.focus();
-    return;
-  }
-
-  submit.disabled = true;
-  submit.textContent = 'Setting up…';
-  try {
-    const res = await fetch('/api/admin/signup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: email.value,
-        name: document.getElementById('name').value,
-        school: school.value,
-        password: password.value,
-      }),
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      show(body.error || 'Could not create the account.');
-      if (body.taken) {
-        msg.insertAdjacentHTML('beforeend', ' <a href="/admin/login/">Sign in</a>');
-      }
-      return;
-    }
-    // Signed in already -- the POST set the session cookie.
-    location.href = '/admin/';
-  } catch {
-    show('Could not reach the server.');
-  } finally {
-    submit.disabled = false;
-    submit.textContent = 'Create my account';
-  }
-});
-</script>
 
 <!-- Light/dark toggle, in the corner rather than the nav, matching the
      student side. The nav is already carrying the class links and the
      sign-out control; this is a preference, not navigation. -->
 <button type="button" class="theme-toggle"><svg class="sun icon" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><svg class="moon icon" aria-hidden="true"><use href="/icons.svg#i-moon"/></svg></button>
 
-<!-- Buy Me a Coffee. The teacher is who the ask is aimed at, so it belongs
-     on this side too. Behaviour and the height cap live in /bmc.js. -->
-<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="shuff57" data-description="Support me on Buy me a coffee!" data-message="" data-color="#FFE08A" data-position="Right" data-x_margin="18" data-y_margin="18"></script>
-<script src="/bmc.js" defer></script>
 </body>
 </html>

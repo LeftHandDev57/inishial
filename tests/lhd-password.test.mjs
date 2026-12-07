@@ -291,3 +291,13 @@ test('a link cookie cannot be minted as a session or replayed after it is spent 
   const res = await requireAdmin(new Request('https://x/', { headers: { Cookie: cookie.replace('inishial_lhd_link', 'inishial_session') } }), env);
   assert.equal(res, null);
 });
+
+test('the link page can ask which LeftHandDev account it is connecting (its own address, from the signed cookie)', async () => {
+  const env = lhdEnv({ TEACHER_PASSWORD_UNTIL: FUTURE });
+  const cookie = await toLinkPage(env, STRANGER);
+  const { onRequestGet: linkInfo } = await import('../functions/api/admin/lhd/link.js');
+  const ok = await linkInfo({ request: new Request('https://x/api/admin/lhd/link', { headers: { Cookie: cookie } }), env });
+  assert.deepEqual(await ok.json(), { email: 'work@other.test' });
+  const none = await linkInfo({ request: new Request('https://x/api/admin/lhd/link'), env });
+  assert.equal(none.status, 400);
+});

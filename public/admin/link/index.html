@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect your account · iniSHial</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem("inishial:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<script src="/ui.js" defer></script>
+</head>
+<!--
+  After a LeftHandDev sign-in whose address matches no iniSHial teacher: connect
+  it to the OLD account once, by proving the old password (POST /api/admin/lhd/link).
+  Only reachable with the signed cookie the callback sets, and only while
+  TEACHER_PASSWORD_UNTIL is open.
+-->
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="site"><nav aria-label="Main">
+  <a class="brand" href="/">ini<span class="sh">SH</span>ial</a>
+  <ul class="nav-main">
+    <li><a class="to-icon" href="/admin/login/" title="Teacher sign-in"><svg class="icon only" aria-hidden="true"><use href="/icons.svg#i-signin"/></svg><span class="label">Teacher sign-in</span></a></li>
+  </ul>
+  <div class="nav-end">
+    
+    <a class="to-icon" href="/" title="Back to the student side"><svg class="icon only" aria-hidden="true"><use href="/icons.svg#i-home"/></svg><span class="label">Back to the student side</span></a>
+  </div>
+</nav></header>
+
+<main id="main" tabindex="-1">
+  <h1>Connect your old account</h1>
+  <p class="muted">You signed in to LeftHandDev as <strong id="who">your LeftHandDev account</strong>,
+    but no iniSHial teacher account uses that address.</p>
+  <p class="muted">If you already had an iniSHial account under a different address, give that
+    address and its password once and the two will be connected. After that you sign in with
+    LeftHandDev only.</p>
+
+  <div id="pageMsg" hidden></div>
+
+  <form id="form" class="card plain" novalidate>
+    <label for="email">Your old iniSHial email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" required autofocus>
+
+    <label for="password">Your old iniSHial password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+
+    <div id="msg" hidden></div>
+    <p><button id="submit" type="submit">Connect my account</button></p>
+  </form>
+
+  <p class="small muted">No old account? iniSHial does not create teacher accounts when you
+    sign in. Ask the person who runs your iniSHial to add you, then sign in again.
+    <a href="/admin/login/">Back to sign-in</a></p>
+</main>
+
+<script>
+const form = document.getElementById('form');
+const msg = document.getElementById('msg');
+const submit = document.getElementById('submit');
+const pageMsg = document.getElementById('pageMsg');
+// The form's own message sits inside it; once the form is hidden, say it outside.
+const say = (text) => {
+  const box = form.hidden ? pageMsg : msg;
+  box.hidden = false; box.className = 'notice error'; box.setAttribute('role', 'alert'); box.textContent = text;
+};
+
+// Which LeftHandDev account this is, from the signed cookie (not from the address bar).
+fetch('/api/admin/lhd/link', { cache: 'no-store' })
+  .then(async (r) => ({ ok: r.ok, body: await r.json() }))
+  .then(({ ok, body }) => {
+    if (ok && body.email) document.getElementById('who').textContent = body.email;
+    else { form.hidden = true; say(body.error || 'That sign-in has timed out. Go back to the sign-in page and try again.'); }
+  })
+  .catch(() => {});
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  msg.hidden = true;
+  submit.disabled = true;
+  submit.textContent = 'Checking…';
+  try {
+    const res = await fetch('/api/admin/lhd/link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value,
+      }),
+    });
+    const body = await res.json();
+    if (!res.ok) { say(body.error || 'Could not connect the account.'); return; }
+    // The server validated `next`; check once more before navigating.
+    location.href = /^\/(?!\/|\\)/.test(body.next || '') ? body.next : '/admin/';
+  } catch {
+    say('Could not reach the server.');
+  } finally {
+    submit.disabled = false;
+    submit.textContent = 'Connect my account';
+  }
+});
+</script>
+
+<!-- Light/dark toggle, in the corner rather than the nav, matching the
+     student side. The nav is already carrying the class links and the
+     sign-out control; this is a preference, not navigation. -->
+<button type="button" class="theme-toggle"><svg class="sun icon" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><svg class="moon icon" aria-hidden="true"><use href="/icons.svg#i-moon"/></svg></button>
+
+</body>
+</html>
