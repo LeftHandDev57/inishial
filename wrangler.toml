@@ -123,24 +123,15 @@ MAIL_REPLY_TO = "inishial-support@lefthanddev.com"
 # SMTP_PASSWORD (the Stalwart app password) is set out of band as a secret.
 
 # ---------------------------------------------------------------------------
-# PREVIEW deployments (every pushed branch). Before this block the preview
-# inherited the top-level config, which meant a preview of any branch read and
-# wrote the PRODUCTION database. A preview has its own D1 database, `inishial-preview`
-# (created and migrated by hand; migrations in migrations/ in order), its own
-# secrets (SESSION_SECRET, CODE_SECRET, LHD_CLIENT_SECRET, set through the Pages
-# API for the preview environment, never `wrangler pages secret put`, which has no
-# preview option and writes production), and it never sends mail (MAIL_DRY_RUN).
-#
-# APP_URL and the Rauthy redirect are the branch alias of the branch being tested:
-# https://<branch>.inishial.pages.dev/api/admin/lhd/callback must be a redirect of
-# the Rauthy client. Today that alias is lhd-teacher-signin. Change it here and in
-# Rauthy for another branch.
+# PREVIEW deployments (every pushed branch). Without this block a preview inherited the
+# top-level config, which bound it to the PRODUCTION database. A preview now has NO database
+# binding on purpose (the pages that need data answer an error) and never sends mail
+# (MAIL_DRY_RUN). To test a branch with data, create a throwaway D1 database, apply
+# migrations/ in order, add a [[env.preview.d1_databases]] block for it, and set the
+# preview secrets (SESSION_SECRET, CODE_SECRET, LHD_CLIENT_SECRET) through the Pages API for
+# the preview environment, never `wrangler pages secret put` (no preview option: it writes
+# production). APP_URL and the Rauthy redirect must be the branch alias being tested.
 # ---------------------------------------------------------------------------
-[[env.preview.d1_databases]]
-binding = "DB"
-database_name = "inishial-preview"
-database_id = "1e338f35-6ccf-49a1-9545-88235632bc0f"
-
 [env.preview.vars]
 ADMIN_EMAILS = ""
 TEACHER_DOMAINS = ""
