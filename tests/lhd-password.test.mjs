@@ -115,7 +115,7 @@ test('self-service sign-up is closed: POST is refused, nothing is created, GET s
 // ---------- password reset ----------
 
 test('password reset is refused once grace is over, and for a linked row at any time', async () => {
-  const mail = mailEnv({ TEACHER_PASSWORD_UNTIL: PAST });
+  const mail = mailEnv({ TEACHER_PASSWORD_UNTIL: PAST, LHD_ISSUER: ISSUER, LHD_CLIENT_ID: CLIENT_ID, LHD_CLIENT_SECRET: CLIENT_SECRET, APP_URL });
   await seedTeacher(mail.env, { email: 't@school.test' });
   const over = await resetPost({ request: jsonRequest('https://x/api/admin/reset', { email: 't@school.test' }), env: mail.env });
   assert.equal(over.status, 403);
@@ -165,8 +165,11 @@ test('status reports what the sign-in page needs and nothing about any account',
   const env = lhdEnv({ TEACHER_PASSWORD_UNTIL: FUTURE });
   const body = await status({ request: new Request('https://x/api/admin/lhd/status'), env }).json();
   assert.deepEqual(body, { lhd: true, password: true, signup: false });
+  const ended = await status({ request: new Request('https://x/api/admin/lhd/status'), env: lhdEnv({ TEACHER_PASSWORD_UNTIL: PAST }) }).json();
+  assert.deepEqual(ended, { lhd: true, password: false, signup: false });
+  // Not configured: passwords keep working whatever the date (tests/lhd-unconfigured.test.mjs).
   const off = await status({ request: new Request('https://x/api/admin/lhd/status'), env: lhdEnv({ LHD_CLIENT_SECRET: '', TEACHER_PASSWORD_UNTIL: PAST }) }).json();
-  assert.deepEqual(off, { lhd: false, password: false, signup: false });
+  assert.deepEqual(off, { lhd: false, password: true, signup: false });
 });
 
 // ---------- link by password ----------

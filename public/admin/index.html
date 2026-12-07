@@ -218,6 +218,10 @@
        leaving as a note in a file. Absent entirely for the shared password
        and a bare Access identity: neither is a signed-up teacher with a
        school of their own to rename. -->
+  <!-- Shown when LeftHandDev sign-in is not set up and the password end date is
+       passed, unparseable or unset (GET /api/admin/lhd/setup). Passwords keep
+       working in that case; this says why, and what to finish. -->
+  <div id="lhdSetupBanner" class="notice warn" role="alert" hidden></div>
   <div id="schoolBanner" class="notice warn" hidden>
     <span id="schoolBannerText"></span>
     <form id="schoolForm" class="row" style="margin-top:.4rem">
@@ -888,6 +892,19 @@ async function loadSchool() {
   } catch { /* leave it hidden */ }
 }
 
+// ---- LeftHandDev not set up, passwords still allowed ----
+
+async function loadLhdSetup() {
+  try {
+    const res = await fetch('/api/admin/lhd/setup', { cache: 'no-store' });
+    if (!res.ok) return;                      // a warning, not worth failing the page over
+    const { warning } = await res.json();
+    if (!warning) return;
+    $('lhdSetupBanner').textContent = warning;
+    $('lhdSetupBanner').hidden = false;
+  } catch { /* leave it hidden */ }
+}
+
 $('schoolForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('schoolNameInput').value.trim();
@@ -907,6 +924,7 @@ $('schoolForm').addEventListener('submit', async (e) => {
 
 loadCourses();
 loadSchool();
+loadLhdSetup();
 </script>
 
 <!-- Light/dark toggle, in the corner rather than the nav, matching the

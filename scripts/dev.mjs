@@ -322,6 +322,7 @@ const ROUTES = {
   '/api/admin/lhd/start': () => import('../functions/api/admin/lhd/start.js'),
   '/api/admin/lhd/callback': () => import('../functions/api/admin/lhd/callback.js'),
   '/api/admin/lhd/link': () => import('../functions/api/admin/lhd/link.js'),
+  '/api/admin/lhd/setup': () => import('../functions/api/admin/lhd/setup.js'),
   '/api/admin/lhd/status': () => import('../functions/api/admin/lhd/status.js'),
   '/api/admin/models': () => import('../functions/api/admin/models.js'),
   '/admin/signed': () => import('../functions/admin/signed.js'),

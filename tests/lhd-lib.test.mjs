@@ -128,14 +128,16 @@ test('safeNext only lets a same-site path through', () => {
 
 // ---- the grace switch ----
 
-test('TEACHER_PASSWORD_UNTIL: unset allows, unparseable ends, a date decides', () => {
+test('TEACHER_PASSWORD_UNTIL (LeftHandDev configured): unset allows, unparseable ends, a date decides', () => {
   const t = Date.parse('2027-01-15T00:00:00Z') / 1000;
-  assert.equal(passwordGraceActive({}, t), true);
-  assert.equal(passwordGraceActive({ TEACHER_PASSWORD_UNTIL: '' }, t), true);
-  assert.equal(passwordGraceActive({ TEACHER_PASSWORD_UNTIL: 'next tuesday' }, t), false);
-  assert.equal(passwordGraceActive({ TEACHER_PASSWORD_UNTIL: '2027-02-01' }, t), true);
-  assert.equal(passwordGraceActive({ TEACHER_PASSWORD_UNTIL: '2027-01-01' }, t), false);
-  assert.equal(passwordGraceActive({ TEACHER_PASSWORD_UNTIL: '2027-01-15T00:00:00Z' }, t), false, 'the end instant itself is over');
+  // Configured: the date decides. (Not configured, passwords never end: tests/lhd-unconfigured.test.mjs.)
+  const on = (until) => env({ TEACHER_PASSWORD_UNTIL: until });
+  assert.equal(passwordGraceActive(on(undefined), t), true);
+  assert.equal(passwordGraceActive(on(''), t), true);
+  assert.equal(passwordGraceActive(on('next tuesday'), t), false);
+  assert.equal(passwordGraceActive(on('2027-02-01'), t), true);
+  assert.equal(passwordGraceActive(on('2027-01-01'), t), false);
+  assert.equal(passwordGraceActive(on('2027-01-15T00:00:00Z'), t), false, 'the end instant itself is over');
 });
 
 // ---- the signed cookie payloads ----

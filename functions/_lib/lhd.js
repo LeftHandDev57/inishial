@@ -56,17 +56,43 @@ export function lhdConfig(env) {
 /**
  * Is the old password still accepted for teachers who have not linked yet?
  *
- * TEACHER_PASSWORD_UNTIL unset or blank = yes, with no end date. Anything set that
- * does not parse as a date = NO: a typo must end the grace, not extend it forever.
- * A date-only value means the start of that day UTC. Read at request time, so a
- * redeploy with a new date is the whole change.
+ * If LeftHandDev sign-in is NOT configured (lhdConfig is null: no client id, no
+ * secret, ...), YES whatever the date says: passwords are then the only way in, and
+ * ending them would lock every teacher out. The admin page warns about it
+ * (lhdSetupWarning).
+ *
+ * With LeftHandDev configured: TEACHER_PASSWORD_UNTIL unset or blank = yes, with no
+ * end date. Anything set that does not parse as a date = NO: a typo must end the
+ * grace, not extend it forever. A date-only value means the start of that day UTC.
+ * Read at request time, so a redeploy with a new date is the whole change.
  */
 export function passwordGraceActive(env, nowSec) {
+  // No LeftHandDev, no way to sign in but the password: the date must not end it.
+  if (lhdConfig(env) === null) return true;
+  const state = passwordDateState(env, nowSec);
+  return state === 'unset' || state === 'open';
+}
+
+/** What TEACHER_PASSWORD_UNTIL says on its own, ignoring whether LeftHandDev is set up:
+ *  'unset' (blank), 'open' (a date still ahead), 'ended' (a date at or before now),
+ *  or 'invalid' (set but not a date). */
+export function passwordDateState(env, nowSec) {
   const raw = String(env.TEACHER_PASSWORD_UNTIL ?? '').trim();
-  if (!raw) return true;
+  if (!raw) return 'unset';
   const until = Date.parse(raw);
-  if (Number.isNaN(until)) return false;
-  return nowSec * 1000 < until;
+  if (Number.isNaN(until)) return 'invalid';
+  return nowSec * 1000 < until ? 'open' : 'ended';
+}
+
+export const LHD_SETUP_WARNING =
+  'LeftHandDev sign-in is not set up, so passwords are still allowed. Finish the LeftHandDev setup before teachers lose their passwords.';
+
+/** The warning for the teacher admin page, or null. Shown only when LeftHandDev is
+ *  NOT configured and the date is passed, unparseable or unset (the cases that
+ *  would otherwise have ended passwords). A future date is not yet a problem. */
+export function lhdSetupWarning(env, nowSec) {
+  if (lhdConfig(env) !== null) return null;
+  return passwordDateState(env, nowSec) === 'open' ? null : LHD_SETUP_WARNING;
 }
 
 /**
