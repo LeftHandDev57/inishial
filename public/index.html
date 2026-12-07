@@ -11,10 +11,6 @@
 <script>try{var t=localStorage.getItem("inishial:theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <script src="/ui.js" defer></script>
 <script src="/app.js" type="module"></script>
-<!-- Buy Me a Coffee button. Rendered ourselves so the icon is the hand-drawn
-     mug from /icons.svg rather than BMC's stock emoji. The link still goes to
-     the same BMC page; only the chrome is ours. The floating chip and the
-     invite panel come from the BMC widget loader below + /bmc.js. -->
 </head>
 <!--
   The whole public side lives here: the start page, registration, and signing.
@@ -48,15 +44,6 @@
     <a class="to-icon" href="/admin/login/" title="Teacher sign-in"><svg class="icon only" aria-hidden="true"><use href="/icons.svg#i-signin"/></svg><span class="label">Teacher sign-in</span></a>
   </div>
 </nav></header>
-
-<!-- BMC's floating widget: a small "Support me on Buy Me a Coffee!" card that
-     pins to the right edge of the viewport. Sits above the theme toggle in
-     source order so the loader initialises first and the cards stack cleanly
-     on the corner. The thank-you message is the line the widget shows
-     -- a short note rather than a paragraph, since the card is two lines tall. -->
-<script data-name="BMC-Widget" data-cfasync="false" src="https://cdnjs.buymeacoffee.com/1.0.0/widget.prod.min.js" data-id="shuff57" data-description="Support me on Buy me a coffee!" data-message="" data-color="#FFE08A" data-position="Right" data-x_margin="18" data-y_margin="18"></script>
-
-<script src="/bmc.js" defer></script>
 
 
 <!-- Light/dark toggle. Body-level rather than in the nav, and that is not a
@@ -104,15 +91,7 @@
       <p><a class="button" href="/register/code/">Get my access code</a></p>
     </div>
 
-    <!-- Buy me a coffee. Our own button + hand-drawn mug icon, linking to the
-         same BMC page the hosted widget does. Sits at the foot of the landing
-         view so it is one prompt in one place, not a second copy of the chip.
-         The About button beside it points to the author's page. -->
-    <p class="bmc-row">
-      <a class="button bmc-button" href="https://www.buymeacoffee.com/shuff57" target="_blank" rel="noopener">
-        <svg class="icon" aria-hidden="true"><use href="/icons.svg#i-coffee"/></svg>
-        Buy me a coffee
-      </a>
+    <p>
       <a class="button" href="https://shuff57.github.io/steven/" target="_blank" rel="noopener">
         <svg class="icon" aria-hidden="true"><use href="/icons.svg#i-person"/></svg>
         About
@@ -350,10 +329,6 @@
     <p class="notice error">This page needs JavaScript. Registering and initialing a
       syllabus both talk to the server as you go, so there is nothing to show without it.</p>
   </noscript>
-
-  <!-- The BMC widget carries the donation CTA and message. The footer card
-       that used to live here was a near-duplicate of the widget's own
-       message + button, so it was removed: one prompt, one place. -->
 </main>
 </body>
 </html>
