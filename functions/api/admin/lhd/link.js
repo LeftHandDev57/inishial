@@ -5,7 +5,7 @@
 // (a verified LeftHandDev identity: sub + email) and prove they own the OLD
 // account by giving its address and password, once. Then the two are joined.
 //
-// Only while TEACHER_PASSWORD_UNTIL is open (after that the password is no proof
+// Needs LeftHandDev configured (503 otherwise), and only while TEACHER_PASSWORD_UNTIL is open (after that the password is no proof
 // of anything we still accept) and never onto a row that is already linked.
 //
 // Everything a password-guessing endpoint should be: rate limited per IP AND per

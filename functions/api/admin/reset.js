@@ -32,7 +32,8 @@ import { sendPasswordReset } from '../../_lib/mail.js';
 import { normalizeEmail, looksLikeEmail, passwordProblem } from '../../_lib/teachers.js';
 import { passwordGraceActive } from '../../_lib/lhd.js';
 
-// Only while the old password is still accepted (TEACHER_PASSWORD_UNTIL), and only
+// Only while the old password is still accepted (TEACHER_PASSWORD_UNTIL; always, while
+// LeftHandDev is not configured -- see passwordGraceActive), and only
 // for a row that has not linked LeftHandDev: a linked row's password is dead, so a
 // reset would hand out a new one that cannot be used -- or, worse, mail a link to
 // an address that was never verified.

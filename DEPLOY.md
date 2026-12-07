@@ -171,12 +171,15 @@ Go-live order for the LeftHandDev change:
 2. `npx wrangler pages secret put LHD_CLIENT_SECRET --project-name inishial`
    (paste at the prompt; never into a file or onto a command line).
 3. Add `LHD_CLIENT_ID` (and, when you want the password to end,
-   `TEACHER_PASSWORD_UNTIL`) to `[vars]` **and** `[env.production.vars]` in
+   `TEACHER_PASSWORD_UNTIL`; it only takes effect once the client id **and** the
+   secret are both set: until then passwords keep working whatever the date, and
+   the teacher admin page warns about it) to `[vars]` **and** `[env.production.vars]` in
    `wrangler.toml`: Pages with a `wrangler.toml` ignores dashboard vars.
    `LHD_ISSUER` is already there.
 4. `node scripts/migrate.mjs --remote --from 18`, BEFORE the deploy (see below).
 5. Deploy. Sign-up closes at once; a teacher who has linked LeftHandDev loses
-   the password at once; unlinked teachers keep it until `TEACHER_PASSWORD_UNTIL`.
+   the password at once; unlinked teachers keep it until `TEACHER_PASSWORD_UNTIL` (and for as long as
+   LeftHandDev is not fully configured, whatever the date).
 6. Check who has not linked yet: `SELECT COUNT(*) FROM teachers WHERE lhd_sub IS NULL;`
 7. Courses with no owner (imported before teacher accounts) were reachable only
    through the Access header or by the first sign-up adopting them; both are gone.

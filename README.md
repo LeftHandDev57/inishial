@@ -80,7 +80,7 @@ Settings (names only; set them where the other vars live):
 | `LHD_ISSUER` | var | `https://login.lefthanddev.com/auth/v1` |
 | `LHD_CLIENT_ID` | var | the Rauthy client id for this site |
 | `LHD_CLIENT_SECRET` | **Pages secret** | `npx wrangler pages secret put LHD_CLIENT_SECRET --project-name inishial` |
-| `TEACHER_PASSWORD_UNTIL` | var | the end of the password grace period, e.g. `2027-01-31`. Unset = passwords stay allowed with no end; **set but unparseable = ended** |
+| `TEACHER_PASSWORD_UNTIL` | var | the end of the password grace period, e.g. `2027-01-31`. Unset = passwords stay allowed with no end. **Only once LeftHandDev is set up** (issuer, client id, secret): then a date that has passed, or is set but unparseable, ends passwords. **While LeftHandDev is not set up the date is ignored and passwords keep working** |
 | `APP_URL` | var | already set; the redirect URI is built from it (never from the Host header) |
 
 The Rauthy client: confidential, authorization code, PKCE **S256**, ID tokens
@@ -104,7 +104,14 @@ never creates one:
 **The old password.** A teacher whose row is linked can no longer sign in with
 the password: it stops at once for that row, grace period or not. Unlinked
 teachers keep it until `TEACHER_PASSWORD_UNTIL`; after it, password sign-in and
-password reset answer 403 for everyone. Sign-up (`/admin/signup/`) is closed.
+password reset answer 403 for everyone. That applies **only while LeftHandDev
+sign-in is configured** (client id, client secret, issuer, `APP_URL`): if it is
+not, passwords and password reset keep working whatever the date says, so a
+half-finished setup can never lock every teacher out. In that state the teacher
+admin page shows a warning (`GET /api/admin/lhd/setup`) when the date has
+passed, is unparseable or is unset: "LeftHandDev sign-in is not set up, so
+passwords are still allowed. Finish the LeftHandDev setup before teachers lose
+their passwords." Sign-up (`/admin/signup/`) is closed.
 
 **Email verification.** `teachers.email` was never verified (nothing mailed
 it). A row is verified when it is linked **by email match**, because LeftHandDev

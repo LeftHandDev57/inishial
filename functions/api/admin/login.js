@@ -41,8 +41,9 @@ export async function onRequestPost({ request, env }) {
 
   // The password is on its way out: teachers sign in with LeftHandDev. Until
   // TEACHER_PASSWORD_UNTIL an unlinked teacher still may (a grace period to link);
-  // after it, nobody may. Answered before the body is even read, so it says
-  // nothing about any address.
+  // after it, nobody may -- but only if LeftHandDev is configured; without it the
+  // password is the only way in, so it never ends (passwordGraceActive). Answered
+  // before the body is even read, so it says nothing about any address.
   if (!passwordGraceActive(env, nowSec)) return json({ error: PASSWORD_ENDED }, 403);
 
   const body = await readJson(request);

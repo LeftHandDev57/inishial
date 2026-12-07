@@ -62,7 +62,9 @@ APP_URL = "https://inishial.lefthanddev.com"
 LHD_ISSUER = "https://login.lefthanddev.com/auth/v1"
 # LHD_CLIENT_ID = "<the Rauthy client id>"
 # The day teacher passwords stop working (unlinked teachers only; a LINKED teacher's
-# password already stopped). Unset = no end date; set but unparseable = ended.
+# password already stopped). Unset = no end date. With LeftHandDev set up (client id
+# AND secret), a passed or unparseable date ends passwords; WITHOUT it the date is
+# ignored and passwords keep working (the admin page warns).
 # TEACHER_PASSWORD_UNTIL = "2027-01-31"
 # Outbound mail goes over SMTP submission to the owner's Stalwart server, set up
 # the same way as verSHion (functions/_lib/smtp.js): port 465 is implicit TLS,
