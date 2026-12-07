@@ -118,7 +118,9 @@ test('the shared admin password no longer works alongside teacher accounts', asy
 
 /** Two teachers, one course each, plus a student in the first teacher's class. */
 async function twoTeachers() {
-  const e = env();
+  // ADMIN_EMAILS names the owner these tests act as through ADMIN_HEADERS: the
+  // Access header is only honoured for a listed address.
+  const e = env({ ADMIN_EMAILS: ADMIN_HEADERS['Cf-Access-Authenticated-User-Email'] });
   const alice = await teacher(e, 'alice@' + DOMAIN);
   const bob = await teacher(e, 'bob@' + DOMAIN);
   const ids = e._raw.prepare('SELECT id, email FROM teachers ORDER BY id').all();

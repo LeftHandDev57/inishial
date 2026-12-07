@@ -23,11 +23,20 @@ export const unauthorized = () => json({ error: 'Unauthorized.' }, 401);
 export const serverMisconfigured = (what) => json({ error: `Server is missing ${what}.` }, 503);
 
 /**
- * Authenticated teacher email from Cloudflare Access, or null.
+ * Authenticated admin email from Cloudflare Access, or null.
  *
- * ADMIN_EMAILS (comma-separated var) narrows access further than the Access
- * policy itself. This app holds student PII, so a loose Access rule should not
- * be the only thing standing in front of it.
+ * ADMIN_EMAILS (comma-separated var) is REQUIRED for this path to open at all. The
+ * header is only a request header: if no Access application sits in front of the
+ * route (a misconfigured rule, a deleted application, a direct *.pages.dev hit)
+ * anyone can send it. An empty list used to mean "any address Access lets
+ * through" -- and in production it IS empty, so a forged header was an identity.
+ * Empty now means no Access identities.
+ *
+ * Still a limit worth knowing: even with a list, this trusts the header's text.
+ * The strong form is verifying the Cf-Access-Jwt-Assertion token against the Access
+ * team's keys; until that exists, leave ADMIN_EMAILS empty unless Access really
+ * does protect /api/admin/* and /admin/*. Teachers do not use this path -- they
+ * sign in with LeftHandDev and carry a signed session.
  */
 export function readAdminEmail(request, env) {
   const email = (request.headers.get(ACCESS_EMAIL_HEADER) || '').trim().toLowerCase();
@@ -36,7 +45,7 @@ export function readAdminEmail(request, env) {
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
-  if (allow.length && !allow.includes(email)) return null;
+  if (!allow.length || !allow.includes(email)) return null;
   return email;
 }
 
