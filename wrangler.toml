@@ -108,8 +108,12 @@ OLLAMA_MODEL = "minimax-m3"
 OLLAMA_HIDE = "kimi-k3"
 APP_URL = "https://inishial.lefthanddev.com"
 LHD_ISSUER = "https://login.lefthanddev.com/auth/v1"
-# LHD_CLIENT_ID and TEACHER_PASSWORD_UNTIL: add here too when they exist (Pages
-# ignores dashboard vars when a wrangler.toml is present).
+# Teacher sign-in through LeftHandDev. LHD_CLIENT_SECRET is a Pages secret (set out of band).
+# TEACHER_PASSWORD_UNTIL is the end of the 30-day grace period for unlinked teachers' old passwords
+# (a linked teacher's password already stopped). Pages ignores dashboard vars when a wrangler.toml
+# is present, so changing this date is a commit and a push.
+LHD_CLIENT_ID = "inishial"
+TEACHER_PASSWORD_UNTIL = "2027-01-06"
 SMTP_HOSTNAME = "smtp.huffpalmer.fyi"
 SMTP_PORT = "465"
 SMTP_FROM_NAME = "iniSHial"
