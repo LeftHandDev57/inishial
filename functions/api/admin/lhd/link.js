@@ -71,11 +71,20 @@ export async function onRequestPost({ request, env }) {
 
   // The guard that matters: `lhd_sub IS NULL`. A row linked a moment ago (two tabs,
   // two people) is not overwritten; exactly one change or it did not happen.
-  const done = await env.DB.prepare(
-    `UPDATE teachers SET lhd_sub = ?1, lhd_linked_at = ?2, session_gen = session_gen + 1,
-            reset_hash = NULL, reset_expires_at = NULL
-      WHERE id = ?3 AND lhd_sub IS NULL`,
-  ).bind(claims.sub, nowSec, teacher.id).run();
+  // The unique index on lhd_sub can also refuse this (the same LeftHandDev account
+  // already holds a different row: two tabs, one link cookie). That is the same
+  // answer as losing the race, not a crash.
+  let done;
+  try {
+    done = await env.DB.prepare(
+      `UPDATE teachers SET lhd_sub = ?1, lhd_linked_at = ?2, session_gen = session_gen + 1,
+              reset_hash = NULL, reset_expires_at = NULL
+        WHERE id = ?3 AND lhd_sub IS NULL`,
+    ).bind(claims.sub, nowSec, teacher.id).run();
+  } catch (err) {
+    if (!/UNIQUE|constraint/i.test(String(err?.message))) throw err;
+    done = { meta: { changes: 0 } };
+  }
   if (done.meta?.changes !== 1) {
     return jsonWithCookies({ error: 'That account was connected to a LeftHandDev account a moment ago. Go back and sign in again.' }, 409, [clearLinkCookie()]);
   }

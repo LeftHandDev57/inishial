@@ -59,11 +59,19 @@ export async function onRequestGet({ request, env }) {
       // `lhd_sub IS NULL` in the WHERE is the whole point: the SELECT above is a
       // moment ago. One change or it did not happen. session_gen moves so every
       // session older than this link is dead; the pending reset link is dropped.
-      const done = await env.DB.prepare(
-        `UPDATE teachers SET lhd_sub = ?1, lhd_linked_at = ?2, session_gen = session_gen + 1,
-                reset_hash = NULL, reset_expires_at = NULL
-          WHERE id = ?3 AND lhd_sub IS NULL`,
-      ).bind(claims.sub, nowSec, row.id).run();
+      // The unique index can refuse this too (this LeftHandDev account already
+      // holds another row): the same answer as losing the race, never a crash.
+      let done;
+      try {
+        done = await env.DB.prepare(
+          `UPDATE teachers SET lhd_sub = ?1, lhd_linked_at = ?2, session_gen = session_gen + 1,
+                  reset_hash = NULL, reset_expires_at = NULL
+            WHERE id = ?3 AND lhd_sub IS NULL`,
+        ).bind(claims.sub, nowSec, row.id).run();
+      } catch (err) {
+        if (!/UNIQUE|constraint/i.test(String(err?.message))) throw err;
+        done = { meta: { changes: 0 } };
+      }
       if (done.meta?.changes !== 1) return refuse('taken', spent);
       teacher = { id: row.id };
     }

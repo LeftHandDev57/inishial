@@ -324,3 +324,16 @@ test('link is rate limited per IP across different LeftHandDev accounts', async 
   assert.deepEqual(codes.slice(0, 5), [401, 401, 401, 401, 401], 'each sub is under its own limit');
   assert.equal(codes[5], 429, 'but the shared IP is not');
 });
+
+test('one link cookie used for two different old rows: the second gets a 409, not a 500, and the first link stands', async () => {
+  const env = lhdEnv({ TEACHER_PASSWORD_UNTIL: FUTURE });
+  const one = await seedTeacher(env, { email: 'one@school.test' });
+  const two = await seedTeacher(env, { email: 'two@school.test' });
+  const cookie = await toLinkPage(env, STRANGER);
+  assert.equal((await doLink(env, cookie, { email: 'one@school.test', password: TEACHER_PASSWORD })).status, 200);
+  const res = await doLink(env, cookie, { email: 'two@school.test', password: TEACHER_PASSWORD });
+  assert.equal(res.status, 409);
+  assert.equal(cookieNamed(res, 'inishial_session'), null);
+  assert.equal(rowOf(env, one.id).lhd_sub, 'new-sub');
+  assert.equal(rowOf(env, two.id).lhd_sub, null);
+});

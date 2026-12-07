@@ -337,3 +337,17 @@ test('callback re-checks ?next= from the signed state even if a bad one got in',
     assert.ok(sessionCookieOf(res), 'and still signs in');
   }
 });
+
+test('callback: the same LeftHandDev account linked to another row mid-flight is a refusal, not a crash', async () => {
+  const env = lhdEnv();
+  await seedTeacher(env, { email: 'other@school.test' });
+  const t = await seedTeacher(env, { email: 'teacher@school.test' });
+  const real = env.DB;
+  env.DB = { prepare(sql) {
+    if (/^UPDATE teachers SET lhd_sub/.test(sql)) env._raw.prepare("UPDATE teachers SET lhd_sub = 'lhd-sub-1' WHERE email = 'other@school.test'").run();
+    return real.prepare(sql);
+  } };
+  const { res } = await signIn(env);
+  assert.equal(refusal(res), 'taken');
+  assert.equal(rowOf(env, t.id).lhd_sub, null);
+});

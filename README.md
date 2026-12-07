@@ -107,11 +107,16 @@ teachers keep it until `TEACHER_PASSWORD_UNTIL`; after it, password sign-in and
 password reset answer 403 for everyone. Sign-up (`/admin/signup/`) is closed.
 
 **Email verification.** `teachers.email` was never verified (nothing mailed
-it). It is verified now exactly when the row is linked, because LeftHandDev
-only returns `email_verified: true` for a mailbox its owner proved. Unlinked
-rows are unverified: they have the password until the grace date and are
-verified by linking. Nothing else can create or re-point a link; the SQL is
-`UPDATE … WHERE id = ? AND lhd_sub IS NULL` and must change exactly one row.
+it). A row is verified when it is linked **by email match**, because LeftHandDev
+only returns `email_verified: true` for a mailbox its owner proved and that
+mailbox equals the row's address. A row linked **by old password** (different
+email) keeps its old, never-verified address in `teachers.email` (it is what
+goes in the session and the roster-import audit trail); what was proven is the
+LeftHandDev mailbox, which is recorded only as the link. Unlinked rows are
+unverified: they have the password until the grace date and are verified by
+linking. Nothing else can create or re-point a link; the SQL is
+`UPDATE … WHERE id = ? AND lhd_sub IS NULL`, must change exactly one row, and a
+unique-index refusal is treated as "taken".
 
 **Adding a teacher** (an operator, in D1; the invited person then signs in with
 LeftHandDev using that email and the row links itself):

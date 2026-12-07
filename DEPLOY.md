@@ -178,6 +178,10 @@ Go-live order for the LeftHandDev change:
 5. Deploy. Sign-up closes at once; a teacher who has linked LeftHandDev loses
    the password at once; unlinked teachers keep it until `TEACHER_PASSWORD_UNTIL`.
 6. Check who has not linked yet: `SELECT COUNT(*) FROM teachers WHERE lhd_sub IS NULL;`
+7. Courses with no owner (imported before teacher accounts) were reachable only
+   through the Access header or by the first sign-up adopting them; both are gone.
+   Check `SELECT COUNT(*) FROM courses WHERE owner_id IS NULL;` and, if it is not
+   zero, give each an owner: `UPDATE courses SET owner_id = <teacher id> WHERE id = <course id>;`
 
 `ADMIN_EMAILS`: set it only if Cloudflare Access really fronts `/admin/*` and
 `/api/admin/*`. Empty means the Access header is ignored. It also decides who
