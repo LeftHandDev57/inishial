@@ -258,24 +258,20 @@ Not needed until the editor exists.
 
 ### 7. Optional, for the donation button
 
-The `Buy Steven a coffee` card uses BMC's hosted widget loaded from
-`cdnjs.buymeacoffee.com`. No backend, no secrets, no Stripe keys.
+The `♡ Support` button opens a small panel with a QR code and a `Support on
+Ko-fi` link to `https://ko-fi.com/shuff57`. It is `public/support.js` and
+`public/support.css`, with the QR image at `public/support/ko-fi.png`: no
+backend, no secrets, nothing loaded from a third party (the Ko-fi link is an
+ordinary link out), so it works under a strict Content-Security-Policy too.
 
-It is **not** on the student and parent pages any more (`public/index.html`, the
-one document behind `/`, `/sign/` and `/register/`). It still runs on the teacher
-pages (sign-in, Classes, access codes, Who has signed) and on `/how/` and `/why/`.
-Not the syllabus editor: BMC pins its chip at `--nav-h + 24px`, which on that
-page lands inside the sticky toolbar.
-
-To switch handles later, edit `data-id="shuff57"` in the BMC `<script>` tag on
-each page that carries it — `grep -rl 'BMC-Widget' public/` lists them — plus
-Behaviour and the panel's
-height cap live in `public/bmc.js`, which every page shares.
-
-The suggested amounts on the panel (`+10 / +25 / +50`) are NOT set here. They
-come back from BMC's server against the account: the embed can only send
-`description` and `color`. Change them in the Buy Me a Coffee dashboard, in the
-setting their API calls `suggested_amounts`.
+It is **not** on the student and parent pages (`public/index.html`, the one
+document behind `/`, `/sign/` and `/register/`, nor `/contact/` or the 404 page,
+which students and parents reach). It runs on the teacher pages (sign-in,
+Classes, access codes, Who has signed) and on `/how/` and `/why/`; a page opts in
+with `<link rel="stylesheet" href="/support.css">` and
+`<script src="/support.js" defer></script>`. `tests/support.test.mjs` fails if
+any other page loads it. To switch handle, change the link in `support.js` and
+replace the QR image.
 
 ## Verifying the deploy
 
