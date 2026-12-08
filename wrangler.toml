@@ -70,7 +70,7 @@ LHD_ISSUER = "https://login.lefthanddev.com/auth/v1"
 # the same way as verSHion (functions/_lib/smtp.js): port 465 is implicit TLS,
 # and the app logs in as its own mailbox with a Stalwart app password. The From
 # address is that mailbox; Stalwart DKIM-signs for lefthanddev.com, so DMARC passes.
-SMTP_HOSTNAME = "smtp.huffpalmer.fyi"
+SMTP_HOSTNAME = "smtp.lefthanddev.com"
 SMTP_PORT = "465"
 SMTP_FROM_NAME = "iniSHial"
 SMTP_USERNAME = "inishial-no-reply@lefthanddev.com"
@@ -81,7 +81,7 @@ MAIL_REPLY_TO = "inishial-support@lefthanddev.com"
 # Leave unset in production.
 MAIL_DRY_RUN = "1"
 # The Stalwart app password for SMTP_USERNAME. Create it signed in as that mailbox
-# at https://smtp.huffpalmer.fyi/account under Credentials > App Passwords, then
+# at https://smtp.lefthanddev.com/account under Credentials > App Passwords, then
 # set it out of band via:
 #   npx wrangler pages secret put SMTP_PASSWORD --project-name inishial
 # Which model answers Fix headings and Suggest initials when a teacher has not
@@ -114,7 +114,7 @@ LHD_ISSUER = "https://login.lefthanddev.com/auth/v1"
 # is present, so changing this date is a commit and a push.
 LHD_CLIENT_ID = "inishial"
 TEACHER_PASSWORD_UNTIL = "2027-01-06"
-SMTP_HOSTNAME = "smtp.huffpalmer.fyi"
+SMTP_HOSTNAME = "smtp.lefthanddev.com"
 SMTP_PORT = "465"
 SMTP_FROM_NAME = "iniSHial"
 SMTP_USERNAME = "inishial-no-reply@lefthanddev.com"
@@ -141,7 +141,7 @@ OLLAMA_HIDE = "kimi-k3"
 APP_URL = "https://lhd-teacher-signin.inishial.pages.dev"
 LHD_ISSUER = "https://login.lefthanddev.com/auth/v1"
 LHD_CLIENT_ID = "inishial"
-SMTP_HOSTNAME = "smtp.huffpalmer.fyi"
+SMTP_HOSTNAME = "smtp.lefthanddev.com"
 SMTP_PORT = "465"
 SMTP_FROM_NAME = "iniSHial"
 SMTP_USERNAME = "inishial-no-reply@lefthanddev.com"
