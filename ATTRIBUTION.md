@@ -103,13 +103,10 @@ None on the server. No framework, no build step. Hashing and signing use
 WebCrypto, already present in the Workers runtime; tests use `node:sqlite` and
 `node:test` from the standard library.
 
-The only third-party request the public side makes is to
-`buymeacoffee.com`, when a reader clicks `Buy Steven a coffee`. Everything
-else stays on the school's origin.
-
-`https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js` is loaded on every
-public page so its floating widget is ready when the footer card scrolls into
-view. The script decides where its button lives (floating, bottom-left) rather
-than our markup, so any change to its position comes from BMC and not from
-`index.html`. The "More about Steven" link in the footer is a quiet outbound
-for readers who did not see the widget.
+The public side makes no third-party requests. The teacher pages (`/how/`,
+`/why/`, teacher sign-in) carry a "Support" button (`public/support.js` and
+`public/support.css`) that opens a small panel with our own QR code image
+(`public/support/ko-fi.png`) and a plain link to `https://ko-fi.com/shuff57`.
+Nothing loads from Ko-fi unless a teacher follows that link. The student and
+parent pages (`/`, `/sign/`, `/register/`) never load the button;
+`tests/support.test.mjs` checks both rules.
